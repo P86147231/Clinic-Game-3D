@@ -1,0 +1,4472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>PawCare Clinic 3D — Cute Animal Nurse Game</title>
+<meta name="description" content="A cozy 3D animal-themed nurse caregiver game featuring repositioning, daily clinical activities, doctor check-up rounds, visitors, chores, emergencies, and interactive mini-games." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='18' fill='%23dff7f0'/%3E%3Cpath d='M32 14v36M14 32h36' stroke='%23ff7c70' stroke-width='11' stroke-linecap='round'/%3E%3C/svg%3E" />
+<style>
+  :root {
+    --cream: #fffaf2;
+    --cream-glass: rgba(255, 250, 242, 0.88);
+    --cream-solid: #fff6e8;
+    --ink: #433229;
+    --ink-soft: #7a6357;
+    --mint: #4ec4a8;
+    --mint-dark: #2f9980;
+    --mint-soft: #dff7f0;
+    --coral: #ff7c70;
+    --coral-dark: #e05348;
+    --coral-soft: #ffe7e4;
+    --honey: #f7b84b;
+    --honey-dark: #d18d22;
+    --honey-soft: #fff2d3;
+    --sky: #65b8f0;
+    --sky-soft: #e3f3ff;
+    --berry: #f28db8;
+    --berry-soft: #ffe7f1;
+    --border: rgba(112, 82, 66, 0.16);
+    --shadow: 0 10px 28px rgba(92, 60, 40, 0.16);
+    --shadow-sm: 0 4px 12px rgba(92, 60, 40, 0.12);
+    --radius: 18px;
+    --radius-sm: 12px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden;
+    font-family: ui-rounded, "Nunito", "Quicksand", "Segoe UI Rounded", system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background: #dff1fa;
+    user-select: none;
+    touch-action: none;
+  }
+
+  #game-wrap {
+    position: relative; width: 100%; height: 100%; overflow: hidden;
+  }
+
+  #gl {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; cursor: pointer;
+  }
+
+  #world-labels {
+    position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 4;
+  }
+
+  /* Floating 3D-projected badges */
+  .w-badge {
+    position: absolute;
+    transform: translate(-50%, -100%);
+    pointer-events: auto;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    transition: opacity 0.18s ease, transform 0.08s linear;
+  }
+  .w-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: var(--cream-glass);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 2px solid rgba(255,255,255,0.92);
+    box-shadow: var(--shadow-sm);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 12px; font-weight: 800; color: var(--ink);
+    white-space: nowrap;
+  }
+  .w-pill.urgent {
+    background: #fff0ee;
+    border-color: var(--coral);
+    color: var(--coral-dark);
+    animation: pulseUrgent 0.9s infinite ease-in-out;
+  }
+  .w-pill.warn {
+    background: #fff7df;
+    border-color: var(--honey);
+    color: #9e6208;
+    animation: gentleBob 1.6s infinite ease-in-out;
+  }
+  .w-pill.doctor {
+    background: #e9f6ff;
+    border-color: var(--sky);
+    color: #1f6ca6;
+    animation: gentleBob 1.3s infinite ease-in-out;
+  }
+  .w-pill.visitor {
+    background: #fff0f7;
+    border-color: var(--berry);
+    color: #aa346b;
+    animation: gentleBob 1.4s infinite ease-in-out;
+  }
+  .w-pill.good {
+    background: var(--mint-soft);
+    border-color: var(--mint);
+    color: var(--mint-dark);
+  }
+  .w-mini-bar {
+    width: 58px; height: 6px; border-radius: 99px;
+    background: rgba(67,50,41,0.16); overflow: hidden;
+    border: 1px solid rgba(255,255,255,0.85);
+  }
+  .w-mini-fill {
+    height: 100%; border-radius: 99px; transition: width 0.2s linear;
+  }
+  .w-station {
+    background: rgba(255,250,242,0.82);
+    border: 1.5px solid rgba(255,255,255,0.9);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 11px; font-weight: 800; color: var(--ink-soft);
+    box-shadow: 0 3px 8px rgba(92,60,40,0.1);
+    white-space: nowrap;
+  }
+  .w-float {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    font-size: 15px; font-weight: 900;
+    pointer-events: none;
+    text-shadow: 0 2px 6px rgba(255,255,255,0.95);
+    animation: floatUp 1.25s ease-out forwards;
+    white-space: nowrap;
+  }
+  @keyframes pulseUrgent {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.09); }
+  }
+  @keyframes gentleBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(-50%, 0) scale(0.8); }
+    18% { opacity: 1; transform: translate(-50%, -12px) scale(1.08); }
+    100% { opacity: 0; transform: translate(-50%, -54px) scale(0.96); }
+  }
+
+  /* Top HUD */
+  #hud-top {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; z-index: 10; pointer-events: none;
+  }
+  .hud-group {
+    display: flex; align-items: center; gap: 6px; flex-wrap: wrap; pointer-events: auto;
+  }
+  .hud-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--cream-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 2px solid rgba(255,255,255,0.92);
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 13px; font-weight: 800;
+    box-shadow: var(--shadow-sm);
+    color: var(--ink);
+  }
+  .hud-pill strong { font-variant-numeric: tabular-nums; }
+  .hud-pill.alert-pill {
+    background: var(--coral-soft); border-color: var(--coral); color: var(--coral-dark);
+  }
+  .hud-pill.streak-pill {
+    background: var(--mint-soft); border-color: var(--mint); color: var(--mint-dark);
+  }
+  .icon-btn {
+    border: 2px solid rgba(255,255,255,0.92);
+    background: var(--cream-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 6px 11px;
+    font-size: 12.5px; font-weight: 800;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    display: inline-flex; align-items: center; gap: 4px;
+    transition: transform 0.12s ease, background 0.12s ease;
+  }
+  .icon-btn:hover { background: #ffffff; transform: translateY(-1px); }
+  .icon-btn:active { transform: translateY(1px) scale(0.97); }
+  .icon-btn.active { background: var(--mint-soft); border-color: var(--mint); color: var(--mint-dark); }
+
+  /* Banner alert for doctor/emergency/visitor */
+  #event-banner {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%) translateY(-14px);
+    z-index: 12; pointer-events: none;
+    background: var(--cream-glass);
+    backdrop-filter: blur(12px);
+    border: 2px solid #fff;
+    border-radius: 999px;
+    padding: 8px 18px;
+    font-size: 14px; font-weight: 900;
+    box-shadow: var(--shadow);
+    opacity: 0;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+    display: flex; align-items: center; gap: 8px;
+    white-space: nowrap;
+  }
+  #event-banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  #event-banner.emergency { background: #ffe5e2; border-color: var(--coral); color: #b92d22; }
+  #event-banner.doctor { background: #e3f4ff; border-color: var(--sky); color: #165e94; }
+  #event-banner.visitor { background: #ffe9f3; border-color: var(--berry); color: #9c2b60; }
+  #event-banner.good { background: var(--mint-soft); border-color: var(--mint); color: var(--mint-dark); }
+
+  /* Left Task Queue */
+  #task-panel {
+    position: absolute; top: 68px; left: 12px; width: 224px;
+    display: flex; flex-direction: column; gap: 6px;
+    z-index: 9; pointer-events: none;
+  }
+  .task-card {
+    pointer-events: auto;
+    cursor: pointer;
+    background: var(--cream-glass);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 2px solid rgba(255,255,255,0.92);
+    border-left: 5px solid var(--mint);
+    border-radius: 14px;
+    padding: 7px 10px;
+    box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; gap: 8px;
+    transition: transform 0.14s ease, background 0.14s ease;
+  }
+  .task-card:hover { transform: translateX(3px); background: #fff; }
+  .task-card.urgent { border-left-color: var(--coral); background: #fff1ef; }
+  .task-card.doctor { border-left-color: var(--sky); background: #edf7ff; }
+  .task-card.visitor { border-left-color: var(--berry); background: #fff1f7; }
+  .task-card.chore { border-left-color: var(--honey); background: #fff9e9; }
+  .task-icon { font-size: 19px; line-height: 1; flex-shrink: 0; }
+  .task-body { flex: 1; min-width: 0; }
+  .task-title { font-size: 12px; font-weight: 900; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .task-sub { font-size: 11px; font-weight: 700; color: var(--ink-soft); display: flex; justify-content: space-between; gap: 4px; }
+  .task-timer { height: 4px; border-radius: 99px; background: rgba(67,50,41,0.12); margin-top: 4px; overflow: hidden; }
+  .task-timer-fill { height: 100%; border-radius: 99px; background: var(--mint); transition: width 0.2s linear; }
+  .task-card.urgent .task-timer-fill { background: var(--coral); }
+  .task-card.chore .task-timer-fill { background: var(--honey); }
+  .task-card.doctor .task-timer-fill { background: var(--sky); }
+  .task-card.visitor .task-timer-fill { background: var(--berry); }
+
+  /* Right Selected Patient Card */
+  #patient-card {
+    position: absolute; top: 68px; right: 12px; width: 238px;
+    background: var(--cream-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 2px solid rgba(255,255,255,0.94);
+    border-radius: var(--radius);
+    padding: 12px;
+    box-shadow: var(--shadow);
+    z-index: 9;
+    display: none;
+  }
+  #patient-card.open { display: block; animation: cardIn 0.2s ease; }
+  @keyframes cardIn {
+    from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .pc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+  .pc-id { display: flex; align-items: center; gap: 8px; }
+  .pc-avatar {
+    width: 38px; height: 38px; border-radius: 14px;
+    display: grid; place-items: center; font-size: 22px;
+    background: var(--honey-soft); border: 2px solid #fff; box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+  }
+  .pc-name { font-size: 15px; font-weight: 900; line-height: 1.1; }
+  .pc-cond { font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+  .pc-close {
+    width: 26px; height: 26px; border-radius: 99px; border: none;
+    background: rgba(67,50,41,0.09); color: var(--ink); font-weight: 900; cursor: pointer;
+  }
+  .pc-close:hover { background: rgba(67,50,41,0.17); }
+  .pc-pos-row {
+    display: flex; align-items: center; justify-content: space-between;
+    background: rgba(255,255,255,0.7); border-radius: 10px;
+    padding: 5px 8px; margin-bottom: 8px; font-size: 11.5px; font-weight: 800;
+  }
+  .stat-row { margin-bottom: 5px; }
+  .stat-label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; margin-bottom: 2px; color: var(--ink-soft); }
+  .stat-bar { height: 7px; border-radius: 99px; background: rgba(67,50,41,0.12); overflow: hidden; }
+  .stat-fill { height: 100%; border-radius: 99px; transition: width 0.2s linear; }
+  .pc-actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px;
+  }
+  .pc-btn {
+    border: 1.5px solid rgba(255,255,255,0.9);
+    background: #fff;
+    border-radius: 11px;
+    padding: 7px 6px;
+    font-size: 11.5px; font-weight: 800; color: var(--ink);
+    cursor: pointer;
+    box-shadow: 0 3px 8px rgba(92,60,40,0.08);
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    transition: transform 0.1s ease, background 0.12s ease;
+  }
+  .pc-btn:hover { background: var(--mint-soft); transform: translateY(-1px); }
+  .pc-btn.priority {
+    background: var(--coral-soft); border-color: var(--coral); color: var(--coral-dark);
+  }
+  .pc-btn.warn {
+    background: var(--honey-soft); border-color: var(--honey); color: #9a5f08;
+  }
+  .pc-btn.wide { grid-column: span 2; }
+
+  /* Bottom Action Dock */
+  #hud-bottom {
+    position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 8px; flex-wrap: nowrap;
+    max-width: calc(100% - 20px);
+    z-index: 10;
+    pointer-events: auto;
+  }
+  .dock {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--cream-glass);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 2px solid rgba(255,255,255,0.94);
+    border-radius: 22px;
+    padding: 6px 10px;
+    box-shadow: var(--shadow);
+    overflow-x: auto;
+    max-width: 100%;
+  }
+  .holding-chip {
+    display: flex; align-items: center; gap: 6px;
+    background: #fff; border: 2px solid var(--mint);
+    border-radius: 14px; padding: 5px 10px;
+    font-size: 12px; font-weight: 900; color: var(--mint-dark);
+    white-space: nowrap; flex-shrink: 0;
+  }
+  .holding-chip.empty { border-color: var(--border); color: var(--ink-soft); }
+  .holding-drop {
+    border: none; background: var(--coral-soft); color: var(--coral-dark);
+    border-radius: 99px; width: 20px; height: 20px; font-size: 11px; font-weight: 900;
+    cursor: pointer; display: grid; place-items: center;
+  }
+  .dock-btn {
+    border: 1.5px solid transparent;
+    background: rgba(255,255,255,0.75);
+    border-radius: 14px;
+    padding: 6px 9px;
+    font-size: 11.5px; font-weight: 800; color: var(--ink);
+    cursor: pointer;
+    display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+    min-width: 54px; flex-shrink: 0;
+    transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+  .dock-btn .em { font-size: 18px; line-height: 1; }
+  .dock-btn:hover { background: #fff; border-color: var(--mint); transform: translateY(-2px); }
+  .dock-btn:active { transform: scale(0.95); }
+
+  /* Subtle control hint */
+  #hint-chip {
+    position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%);
+    font-size: 11px; font-weight: 800; color: rgba(67,50,41,0.72);
+    background: rgba(255,250,242,0.68);
+    padding: 3px 10px; border-radius: 999px;
+    pointer-events: none; z-index: 5; white-space: nowrap;
+  }
+
+  /* Fullscreen Overlays (Title, Mini-game, Shift Summary, Help) */
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    display: none; align-items: center; justify-content: center;
+    background: rgba(62, 46, 36, 0.28);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    padding: 16px;
+  }
+  .overlay.open { display: flex; }
+  #title-overlay {
+    background: radial-gradient(circle at 50% 45%, rgba(255,250,242,0.22), rgba(74,56,46,0.28));
+    backdrop-filter: blur(1.5px);
+    -webkit-backdrop-filter: blur(1.5px);
+  }
+  .modal-card {
+    background: var(--cream-solid);
+    border: 3px solid #fff;
+    border-radius: 28px;
+    box-shadow: 0 22px 54px rgba(72, 44, 28, 0.28);
+    padding: 22px 24px;
+    width: 100%; max-width: 480px;
+    text-align: center;
+    animation: popIn 0.24s cubic-bezier(.22,1,.36,1);
+    max-height: 92vh; overflow-y: auto;
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: scale(0.9) translateY(12px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .brand-title {
+    font-size: clamp(28px, 5vw, 38px);
+    font-weight: 900; letter-spacing: -0.02em;
+    color: var(--ink); margin: 4px 0 6px;
+    line-height: 1.05;
+  }
+  .brand-title span { color: var(--coral-dark); }
+  .brand-sub {
+    font-size: 13.5px; font-weight: 700; color: var(--ink-soft); margin: 0 0 16px;
+  }
+  .nurse-picker {
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 7px; margin: 10px 0 14px;
+  }
+  .nurse-opt {
+    border: 2.5px solid rgba(112,82,66,0.14);
+    background: #fff;
+    border-radius: 18px;
+    padding: 12px 6px;
+    cursor: pointer;
+    transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+  }
+  .nurse-opt:hover { transform: translateY(-2px); }
+  .nurse-opt.selected {
+    border-color: var(--mint); background: var(--mint-soft);
+    box-shadow: 0 6px 16px rgba(78,196,168,0.28);
+  }
+  .nurse-opt .av { font-size: 30px; display: block; margin-bottom: 4px; }
+  .nurse-opt .nm { font-size: 13px; font-weight: 900; }
+  .nurse-opt .sp { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); }
+
+  .primary-btn {
+    border: none;
+    background: linear-gradient(180deg, #5ad4b8, var(--mint-dark));
+    color: #fff;
+    font-family: inherit;
+    font-size: 16px; font-weight: 900;
+    padding: 13px 28px;
+    border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 7px 0 #237461, 0 12px 24px rgba(47,153,128,0.34);
+    transition: transform 0.08s ease, box-shadow 0.08s ease;
+  }
+  .primary-btn:hover { transform: translateY(-1px); }
+  .primary-btn:active { transform: translateY(4px); box-shadow: 0 3px 0 #237461; }
+  .secondary-btn {
+    border: 2px solid var(--border);
+    background: #fff; color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px; font-weight: 800;
+    padding: 9px 18px; border-radius: 999px;
+    cursor: pointer;
+  }
+  .secondary-btn:hover { background: var(--cream); }
+
+  .btn-row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; align-items: center; }
+
+  /* Feature chips on title */
+  .feature-chips {
+    display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-bottom: 14px;
+  }
+  .f-chip {
+    font-size: 11px; font-weight: 800; color: var(--ink-soft);
+    background: rgba(255,255,255,0.85);
+    border: 1.5px solid var(--border);
+    padding: 4px 9px; border-radius: 999px;
+  }
+
+  /* Mini-game styles */
+  #mg-card { max-width: 440px; padding: 18px 20px 20px; touch-action: manipulation; }
+  #mg-title { font-size: 20px; font-weight: 900; margin: 2px 0 4px; }
+  #mg-desc { font-size: 12.5px; font-weight: 700; color: var(--ink-soft); margin: 0 0 12px; }
+  #mg-stage {
+    position: relative;
+    background: #fff;
+    border: 2.5px solid rgba(112,82,66,0.12);
+    border-radius: 20px;
+    padding: 14px;
+    min-height: 210px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 12px;
+    overflow: hidden;
+    touch-action: manipulation;
+    cursor: pointer;
+  }
+  .mg-meter {
+    position: relative; width: 100%; height: 28px;
+    background: #f0e8dc; border-radius: 999px; overflow: hidden;
+    border: 2px solid rgba(112,82,66,0.12);
+    pointer-events: auto;
+  }
+  .mg-target {
+    position: absolute; top: 0; bottom: 0;
+    background: rgba(78, 196, 168, 0.42);
+    border-left: 2px solid var(--mint-dark);
+    border-right: 2px solid var(--mint-dark);
+  }
+  .mg-cursor {
+    position: absolute; top: -2px; bottom: -2px; width: 10px;
+    background: var(--coral); border: 2px solid #fff; border-radius: 6px;
+    transform: translateX(-50%);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.22);
+  }
+  .mg-big-btn {
+    border: none;
+    background: linear-gradient(180deg, #ff998f, var(--coral-dark));
+    color: #fff; font-family: inherit;
+    font-size: 16px; font-weight: 900;
+    padding: 13px 32px; border-radius: 999px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #b3382e;
+    touch-action: manipulation;
+    transition: filter 0.08s ease, box-shadow 0.08s ease;
+  }
+  .mg-big-btn.mint {
+    background: linear-gradient(180deg, #5ad4b8, var(--mint-dark));
+    box-shadow: 0 5px 0 #237461;
+  }
+  .mg-big-btn:hover { filter: brightness(1.05); }
+  .mg-big-btn:active { filter: brightness(0.94); box-shadow: 0 2px 0 #b3382e; }
+  .mg-big-btn.mint:active { filter: brightness(0.94); box-shadow: 0 2px 0 #237461; }
+
+  .level-picker {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin: 8px 0 14px;
+  }
+  .lvl-opt {
+    border: 2px solid rgba(112,82,66,0.14);
+    background: #fff; border-radius: 14px; padding: 8px 4px;
+    cursor: pointer; font-family: inherit; transition: border-color 0.12s, background 0.12s, transform 0.12s;
+  }
+  .lvl-opt:hover { transform: translateY(-1px); }
+  .lvl-opt.selected { border-color: var(--coral); background: var(--coral-soft); }
+  .lvl-opt .lv-em { font-size: 18px; display: block; }
+  .lvl-opt .lv-nm { font-size: 10.5px; font-weight: 900; color: var(--ink); display: block; margin-top: 2px; }
+  .lvl-opt .lv-sub { font-size: 9.5px; font-weight: 700; color: var(--ink-soft); }
+
+  .pill-grid {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%;
+  }
+  .pill-opt {
+    border: 2.5px solid rgba(112,82,66,0.14);
+    background: var(--cream);
+    border-radius: 16px; padding: 12px 6px;
+    cursor: pointer; font-family: inherit; font-weight: 900; font-size: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform 0.1s ease, border-color 0.1s ease;
+  }
+  .pill-opt:hover { transform: translateY(-2px); border-color: var(--mint); background: #fff; }
+  .pill-opt .pe { font-size: 28px; }
+
+  .scrub-pad {
+    position: relative; width: 100%; height: 155px;
+    background: linear-gradient(145deg, #e7f6ff, #fff3e6);
+    border-radius: 16px; overflow: hidden; cursor: grab;
+    border: 2px dashed rgba(78,196,168,0.45);
+  }
+  .scrub-spot {
+    position: absolute; width: 44px; height: 44px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 24px;
+    cursor: pointer; transition: transform 0.15s ease, opacity 0.2s ease;
+    transform: translate(-50%, -50%);
+  }
+  .scrub-spot.cleaned { transform: translate(-50%, -50%) scale(0); opacity: 0; pointer-events: none; }
+
+  .pos-dial {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; width: 100%;
+  }
+  .pos-choice {
+    border: 2.5px solid var(--border); background: #fff;
+    border-radius: 14px; padding: 10px 8px; cursor: pointer;
+    font-family: inherit; font-weight: 900; font-size: 12.5px;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .pos-choice.target { border-color: var(--mint); background: var(--mint-soft); color: var(--mint-dark); }
+  .pos-choice.current { opacity: 0.55; }
+
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 14px 0 18px;
+  }
+  .sum-box {
+    background: #fff; border: 2px solid var(--border); border-radius: 14px;
+    padding: 9px; text-align: center;
+  }
+  .sum-val { font-size: 22px; font-weight: 900; color: var(--ink); }
+  .sum-lbl { font-size: 11px; font-weight: 800; color: var(--ink-soft); }
+
+  .help-list {
+    text-align: left; font-size: 12.5px; font-weight: 700; color: var(--ink-soft);
+    display: flex; flex-direction: column; gap: 8px; margin: 12px 0 18px;
+  }
+  .help-item {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: #fff; border: 1.5px solid var(--border); border-radius: 12px; padding: 8px 10px;
+  }
+  .help-item b { color: var(--ink); }
+
+  /* Toast */
+  #toasts {
+    position: absolute; bottom: 108px; right: 14px;
+    display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+    pointer-events: none; z-index: 15;
+  }
+  .toast {
+    background: var(--cream-glass); backdrop-filter: blur(8px);
+    border: 2px solid #fff; border-radius: 12px;
+    padding: 6px 12px; font-size: 12px; font-weight: 800;
+    box-shadow: var(--shadow-sm);
+    animation: toastIn 0.2s ease, toastOut 0.3s ease 2.4s forwards;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(-6px); } }
+
+  /* Mobile responsiveness */
+  @media (max-width: 720px) {
+    #task-panel { width: 168px; top: 96px; }
+    #patient-card { width: calc(100% - 24px); max-width: 300px; top: auto; bottom: 84px; right: 12px; }
+    #hint-chip { display: none; }
+    .hud-pill { font-size: 11.5px; padding: 4px 9px; }
+    .icon-btn { font-size: 11.5px; padding: 4px 8px; }
+    .dock-btn { min-width: 48px; padding: 5px 7px; font-size: 10.5px; }
+  }
+</style>
+</head>
+<body>
+<div id="game-wrap">
+  <canvas id="gl"></canvas>
+  <div id="world-labels"></div>
+
+  <!-- Top HUD -->
+  <div id="hud-top">
+    <div class="hud-group">
+      <div class="hud-pill" id="pill-day">☀️ Day <strong id="hud-day">1</strong> · <strong id="hud-clock">08:00</strong></div>
+      <div class="hud-pill">💖 <strong id="hud-score">0</strong></div>
+      <div class="hud-pill streak-pill" id="pill-streak">🧼 Clean x<strong id="hud-streak">1</strong></div>
+      <div class="hud-pill alert-pill" id="pill-alerts" style="display:none">🚨 <strong id="hud-alerts">0</strong></div>
+    </div>
+    <div class="hud-group">
+      <button class="icon-btn" id="btn-cam" title="Cycle 3D camera view">🎥 <span id="cam-label">Overview</span></button>
+      <button class="icon-btn" id="btn-speed" title="Game speed">⏩ <span id="speed-label">1×</span></button>
+      <button class="icon-btn" id="btn-assist" title="Toggle mini-game auto-assist">✨ <span id="assist-label">Mini-Games</span></button>
+      <button class="icon-btn" id="btn-sound" title="Toggle sound" aria-label="Toggle sound"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg></button>
+      <button class="icon-btn" id="btn-help" title="How to play">❓</button>
+      <button class="icon-btn" id="btn-pause" title="Pause game" aria-label="Pause game"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Event Banner -->
+  <div id="event-banner">🩺 Dr. Hoot arrived for check-up rounds!</div>
+
+  <!-- Left Task Queue -->
+  <div id="task-panel"></div>
+
+  <!-- Right Selected Patient Card -->
+  <div id="patient-card">
+    <div class="pc-head">
+      <div class="pc-id">
+        <div class="pc-avatar" id="pc-avatar">🐻</div>
+        <div>
+          <div class="pc-name" id="pc-name">Barnaby</div>
+          <div class="pc-cond" id="pc-cond">Hip Recovery · Bed 1</div>
+        </div>
+      </div>
+      <button class="pc-close" id="pc-close">✕</button>
+    </div>
+    <div class="pc-pos-row">
+      <span>Position: <strong id="pc-pos">Back</strong></span>
+      <span id="pc-pressure">✨ Comfortable</span>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label"><span>❤️ Recovery</span><span id="pc-rec-v">40%</span></div>
+      <div class="stat-bar"><div class="stat-fill" id="pc-rec-b" style="width:40%;background:#4ec4a8"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label"><span>😊 Mood</span><span id="pc-mood-v">80%</span></div>
+      <div class="stat-bar"><div class="stat-fill" id="pc-mood-b" style="width:80%;background:#f7b84b"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label"><span>🍲 Nutrition / Water</span><span id="pc-food-v">75%</span></div>
+      <div class="stat-bar"><div class="stat-fill" id="pc-food-b" style="width:75%;background:#65b8f0"></div></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-label"><span>🧼 Hygiene & Comfort</span><span id="pc-hyg-v">80%</span></div>
+      <div class="stat-bar"><div class="stat-fill" id="pc-hyg-b" style="width:80%;background:#f28db8"></div></div>
+    </div>
+    <div class="pc-actions" id="pc-actions"></div>
+  </div>
+
+  <!-- Toasts -->
+  <div id="toasts"></div>
+
+  <!-- Subtle Hint -->
+  <div id="hint-chip">Click any bed, station, Dr. Hoot, visitor or floor to move · Right-drag or Q/R to orbit · Scroll to zoom · WASD/Arrows to walk</div>
+
+  <!-- Bottom Action Dock -->
+  <div id="hud-bottom">
+    <div class="dock">
+      <div class="holding-chip empty" id="holding-chip">
+        <span id="holding-icon">🤲</span>
+        <span id="holding-text">Hands Empty</span>
+        <button class="holding-drop" id="btn-drop" style="display:none" title="Drop item">✕</button>
+      </div>
+      <button class="dock-btn" data-quick="pantry-water"><span class="em">💧</span>Water</button>
+      <button class="dock-btn" data-quick="pantry-soup"><span class="em">🍲</span>Soup</button>
+      <button class="dock-btn" data-quick="meds"><span class="em">💊</span>Meds</button>
+      <button class="dock-btn" data-quick="linen"><span class="em">🧺</span>Towel</button>
+      <button class="dock-btn" data-quick="sink"><span class="em">🧼</span>Wash</button>
+      <button class="dock-btn" data-quick="station"><span class="em">📋</span>Chart</button>
+      <button class="dock-btn" data-quick="mop"><span class="em">🧹</span>Mop</button>
+    </div>
+  </div>
+
+  <!-- Title Overlay -->
+  <div class="overlay open" id="title-overlay">
+    <div class="modal-card">
+      <div style="font-size:40px; line-height:1;">🏥🐾</div>
+      <h1 class="brand-title">PawCare <span>Clinic 3D</span></h1>
+      <p class="brand-sub">Be a caring animal nurse in a sunlit 3D ward! Reposition patients, handle daily care, assist Dr. Hoot, welcome visitors & save emergencies.</p>
+      <div class="feature-chips">
+        <span class="f-chip">🛏️ Repositioning</span>
+        <span class="f-chip">🍲 Daily Care</span>
+        <span class="f-chip">🦉 Dr. Hoot Rounds</span>
+        <span class="f-chip">🌷 Visitors</span>
+        <span class="f-chip">🚨 Emergencies</span>
+        <span class="f-chip">🎮 6 Mini-Games</span>
+      </div>
+      <div style="font-size:12px; font-weight:900; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.06em;">Choose Your Nurse</div>
+      <div class="nurse-picker">
+        <div class="nurse-opt selected" data-nurse="bunny">
+          <span class="av">🐰</span>
+          <div class="nm">Mochi</div>
+          <div class="sp">Mint</div>
+        </div>
+        <div class="nurse-opt" data-nurse="shiba">
+          <span class="av">🐶</span>
+          <div class="nm">Hina</div>
+          <div class="sp">Sky</div>
+        </div>
+        <div class="nurse-opt" data-nurse="cat">
+          <span class="av">🐱</span>
+          <div class="nm">Koko</div>
+          <div class="sp">Coral</div>
+        </div>
+        <div class="nurse-opt" data-nurse="panda">
+          <span class="av">🐼</span>
+          <div class="nm">Pip</div>
+          <div class="sp">Berry</div>
+        </div>
+        <div class="nurse-opt" data-nurse="otter">
+          <span class="av">🦦</span>
+          <div class="nm">Toby</div>
+          <div class="sp">Honey</div>
+        </div>
+      </div>
+      <div style="font-size:12px; font-weight:900; color:var(--ink-soft); text-transform:uppercase; letter-spacing:0.06em;">Choose Level</div>
+      <div class="level-picker">
+        <button type="button" class="lvl-opt selected" data-level="1">
+          <span class="lv-em">☀️</span>
+          <span class="lv-nm">Morning</span>
+          <span class="lv-sub">Lvl 1 · Calm</span>
+        </button>
+        <button type="button" class="lvl-opt" data-level="2">
+          <span class="lv-em">🌤️</span>
+          <span class="lv-nm">Visiting</span>
+          <span class="lv-sub">Lvl 2 · Busy</span>
+        </button>
+        <button type="button" class="lvl-opt" data-level="3">
+          <span class="lv-em">🌙</span>
+          <span class="lv-nm">Night Watch</span>
+          <span class="lv-sub">Lvl 3 · Quiet</span>
+        </button>
+        <button type="button" class="lvl-opt" data-level="4">
+          <span class="lv-em">🌈</span>
+          <span class="lv-nm">Paw Rush</span>
+          <span class="lv-sub">Lvl 4 · Expert</span>
+        </button>
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-start">Start Shift ✨</button>
+        <button class="secondary-btn" id="btn-title-help">How to Play</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini-Game Overlay -->
+  <div class="overlay" id="mg-overlay">
+    <div class="modal-card" id="mg-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+        <span id="mg-badge" class="f-chip" style="background:var(--mint-soft); color:var(--mint-dark); border-color:var(--mint);">MINI-GAME</span>
+        <button class="pc-close" id="mg-cancel" title="Cancel">✕</button>
+      </div>
+      <h2 id="mg-title">Gentle Repositioning</h2>
+      <p id="mg-desc">Roll the patient comfortably to the target side!</p>
+      <div id="mg-stage"></div>
+    </div>
+  </div>
+
+  <!-- Shift Summary Overlay -->
+  <div class="overlay" id="summary-overlay">
+    <div class="modal-card">
+      <div id="sum-stars" style="font-size:38px; letter-spacing:6px;">⭐⭐⭐</div>
+      <h2 class="brand-title" style="font-size:28px;">Shift Complete!</h2>
+      <p class="brand-sub" id="sum-sub">Amazing teamwork at PawCare Clinic!</p>
+      <div class="summary-grid" id="sum-grid"></div>
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-next-shift">Next Shift →</button>
+        <button class="secondary-btn" id="btn-restart">Restart Day 1</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help Overlay -->
+  <div class="overlay" id="help-overlay">
+    <div class="modal-card">
+      <h2 style="margin:0 0 6px; font-size:24px; font-weight:900;">🩺 Nurse Guide</h2>
+      <div class="help-list">
+        <div class="help-item"><span style="font-size:20px;">🛏️</span><div><b>Repositioning:</b> Turn patients between <b>Back, Left, Right & Sitting Up</b> when the yellow pressure ring appears. Sitting up is great before soup or exams!</div></div>
+        <div class="help-item"><span style="font-size:20px;">🍲</span><div><b>Daily Activities:</b> Use the dock or walk to Pantry (Water/Soup), Med Cart (Meds), Linen (Towel/Fresh Sheets), & Sink (Wash hands for Clean Streak bonus!).</div></div>
+        <div class="help-item"><span style="font-size:20px;">🦉</span><div><b>Dr. Hoot Check-Ups:</b> When the wise owl arrives, click him or the patient bed to assist with vitals & exams for big Recovery boosts!</div></div>
+        <div class="help-item"><span style="font-size:20px;">🌷</span><div><b>Visitors:</b> Greet arriving animal families at the lobby door, sanitize their paws, and send them to visit their friend for extra Mood!</div></div>
+        <div class="help-item"><span style="font-size:20px;">🧹</span><div><b>Additional Works & Emergencies:</b> Wipe floor spills, fold laundry, restock meds, write charts at the Nurse Station — and rush to red alerts (Fever, Coughing, IV Beep, Fall Risk, Breathing Check)!</div></div>
+        <div class="help-item"><span style="font-size:20px;">🎥</span><div><b>Controls:</b> Click directly on anything in 3D to walk & act. Use <b>WASD / Arrows</b> to move, <b>Right-drag</b> (or Q/E) to orbit camera, and <b>Scroll</b> to zoom.</div></div>
+      </div>
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-help-close">Got it!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div class="overlay" id="pause-overlay">
+    <div class="modal-card" style="max-width:340px;">
+      <div style="font-size:36px;">⏸️</div>
+      <h2 style="margin:6px 0 6px; font-size:24px; font-weight:900;">Shift Paused</h2>
+      <p class="brand-sub">Take a cozy breath, nurse!</p>
+      <div class="btn-row">
+        <button class="primary-btn" id="btn-resume">Resume</button>
+        <button class="secondary-btn" id="btn-pause-restart">Restart</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ============================================================
+   1. AUDIO ENGINE (Cute Cozy Synthesized Web Audio)
+   ============================================================ */
+class SoundFX {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+  }
+  unlock() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) this.ctx = new AC();
+    }
+    if (this.ctx && this.ctx.state === 'suspended') {
+      this.ctx.resume().catch(() => {});
+    }
+  }
+  tone(freq, dur = 0.14, type = 'sine', vol = 0.11, slide = 0, delay = 0) {
+    if (this.muted || !this.ctx) return;
+    const t0 = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t0);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), t0 + dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(g); g.connect(this.ctx.destination);
+    osc.start(t0); osc.stop(t0 + dur + 0.02);
+  }
+  click() { this.tone(620, 0.06, 'triangle', 0.06, 90); }
+  pickup() { this.tone(520, 0.08, 'sine', 0.09, 240); this.tone(780, 0.09, 'sine', 0.07, 120, 0.06); }
+  wash() {
+    this.tone(480, 0.07, 'sine', 0.07, 220, 0);
+    this.tone(640, 0.07, 'sine', 0.07, 260, 0.07);
+    this.tone(860, 0.1, 'sine', 0.06, 180, 0.14);
+  }
+  success() {
+    [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.09, 0, i * 0.065));
+  }
+  perfect() {
+    [587.33, 739.99, 880, 1174.66].forEach((f, i) => this.tone(f, 0.22, 'sine', 0.1, 0, i * 0.055));
+  }
+  bell() {
+    this.tone(987.77, 0.28, 'sine', 0.09, 0, 0);
+    this.tone(1318.5, 0.36, 'sine', 0.07, 0, 0.11);
+  }
+  doctor() {
+    this.tone(392, 0.18, 'triangle', 0.09, 0, 0);
+    this.tone(493.88, 0.18, 'triangle', 0.09, 0, 0.12);
+    this.tone(587.33, 0.28, 'triangle', 0.1, 0, 0.24);
+  }
+  visitor() {
+    this.tone(659.25, 0.12, 'sine', 0.09, 0, 0);
+    this.tone(783.99, 0.18, 'sine', 0.09, 0, 0.1);
+  }
+  emergency() {
+    for (let i = 0; i < 2; i++) {
+      this.tone(880, 0.12, 'square', 0.055, -80, i * 0.22);
+      this.tone(660, 0.12, 'square', 0.055, 0, i * 0.22 + 0.11);
+    }
+  }
+  oops() { this.tone(300, 0.18, 'sawtooth', 0.05, -110); }
+  pop() { this.tone(520 + Math.random() * 260, 0.06, 'sine', 0.07, 260); }
+  heartbeat() { this.tone(140, 0.09, 'sine', 0.11, -35); }
+  animalChirp(species) {
+    if (species === 'bear') this.tone(240, 0.14, 'triangle', 0.09, 60);
+    else if (species === 'cat') this.tone(640, 0.14, 'sine', 0.08, 220);
+    else if (species === 'bunny') this.tone(780, 0.1, 'sine', 0.07, 140);
+    else if (species === 'duck') this.tone(420, 0.09, 'square', 0.04, 160);
+    else this.tone(520, 0.12, 'sine', 0.08, 80);
+  }
+  shiftEnd() {
+    [523.25, 659.25, 783.99, 659.25, 1046.5].forEach((f, i) =>
+      this.tone(f, i === 4 ? 0.5 : 0.16, 'triangle', 0.11, 0, i * 0.11));
+  }
+}
+const sfx = new SoundFX();
+
+/* ============================================================
+   2. MATH 3D HELPERS
+   ============================================================ */
+const M4 = {
+  id() {
+    const m = new Float32Array(16);
+    m[0] = m[5] = m[10] = m[15] = 1;
+    return m;
+  },
+  mul(a, b, out = new Float32Array(16)) {
+    const a00=a[0],a01=a[1],a02=a[2],a03=a[3],
+          a10=a[4],a11=a[5],a12=a[6],a13=a[7],
+          a20=a[8],a21=a[9],a22=a[10],a23=a[11],
+          a30=a[12],a31=a[13],a32=a[14],a33=a[15];
+    for (let i = 0; i < 4; i++) {
+      const b0=b[i*4], b1=b[i*4+1], b2=b[i*4+2], b3=b[i*4+3];
+      out[i*4]   = a00*b0 + a10*b1 + a20*b2 + a30*b3;
+      out[i*4+1] = a01*b0 + a11*b1 + a21*b2 + a31*b3;
+      out[i*4+2] = a02*b0 + a12*b1 + a22*b2 + a32*b3;
+      out[i*4+3] = a03*b0 + a13*b1 + a23*b2 + a33*b3;
+    }
+    return out;
+  },
+  persp(fov, aspect, near, far) {
+    const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
+    const o = new Float32Array(16);
+    o[0] = f / aspect; o[5] = f;
+    o[10] = (far + near) * nf; o[11] = -1;
+    o[14] = (2 * far * near) * nf;
+    return o;
+  },
+  lookAt(eye, ctr, up) {
+    let zx = eye[0]-ctr[0], zy = eye[1]-ctr[1], zz = eye[2]-ctr[2];
+    let l = Math.hypot(zx, zy, zz) || 1; zx /= l; zy /= l; zz /= l;
+    let xx = up[1]*zz - up[2]*zy, xy = up[2]*zx - up[0]*zz, xz = up[0]*zy - up[1]*zx;
+    l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
+    const yx = zy*xz - zz*xy, yy = zz*xx - zx*xz, yz = zx*xy - zy*xx;
+    const o = new Float32Array(16);
+    o[0]=xx; o[1]=yx; o[2]=zx; o[3]=0;
+    o[4]=xy; o[5]=yy; o[6]=zy; o[7]=0;
+    o[8]=xz; o[9]=yz; o[10]=zz; o[11]=0;
+    o[12]=-(xx*eye[0]+xy*eye[1]+xz*eye[2]);
+    o[13]=-(yx*eye[0]+yy*eye[1]+yz*eye[2]);
+    o[14]=-(zx*eye[0]+zy*eye[1]+zz*eye[2]);
+    o[15]=1;
+    return o;
+  },
+  trs(tx, ty, tz, rx, ry, rz, sx, sy, sz, out = new Float32Array(16)) {
+    const cx=Math.cos(rx), sxr=Math.sin(rx);
+    const cy=Math.cos(ry), syr=Math.sin(ry);
+    const cz=Math.cos(rz), szr=Math.sin(rz);
+    // Y * X * Z euler
+    const m00 = cy*cz + syr*sxr*szr;
+    const m01 = cz*syr*sxr - cy*szr;
+    const m02 = syr*cx;
+    const m10 = cx*szr;
+    const m11 = cx*cz;
+    const m12 = -sxr;
+    const m20 = -syr*cz + cy*sxr*szr;
+    const m21 = syr*szr + cy*sxr*cz;
+    const m22 = cy*cx;
+    out[0]=m00*sx; out[1]=m10*sx; out[2]=m20*sx; out[3]=0;
+    out[4]=m01*sy; out[5]=m11*sy; out[6]=m21*sy; out[7]=0;
+    out[8]=m02*sz; out[9]=m12*sz; out[10]=m22*sz; out[11]=0;
+    out[12]=tx; out[13]=ty; out[14]=tz; out[15]=1;
+    return out;
+  },
+  invert(m) {
+    const out = new Float32Array(16);
+    const a00=m[0],a01=m[1],a02=m[2],a03=m[3],
+          a10=m[4],a11=m[5],a12=m[6],a13=m[7],
+          a20=m[8],a21=m[9],a22=m[10],a23=m[11],
+          a30=m[12],a31=m[13],a32=m[14],a33=m[15];
+    const b00=a00*a11-a01*a10, b01=a00*a12-a02*a10, b02=a00*a13-a03*a10,
+          b03=a01*a12-a02*a11, b04=a01*a13-a03*a11, b05=a02*a13-a03*a12,
+          b06=a20*a31-a21*a30, b07=a20*a32-a22*a30, b08=a20*a33-a23*a30,
+          b09=a21*a32-a22*a31, b10=a21*a33-a23*a31, b11=a22*a33-a23*a32;
+    let det = b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06;
+    if (!det) return M4.id();
+    det = 1 / det;
+    out[0]=(a11*b11-a12*b10+a13*b09)*det;
+    out[1]=(a02*b10-a01*b11-a03*b09)*det;
+    out[2]=(a31*b05-a32*b04+a33*b03)*det;
+    out[3]=(a22*b04-a21*b05-a23*b03)*det;
+    out[4]=(a12*b08-a10*b11-a13*b07)*det;
+    out[5]=(a00*b11-a02*b08+a03*b07)*det;
+    out[6]=(a32*b02-a30*b05-a33*b01)*det;
+    out[7]=(a20*b05-a22*b02+a23*b01)*det;
+    out[8]=(a10*b10-a11*b08+a13*b06)*det;
+    out[9]=(a01*b08-a00*b10-a03*b06)*det;
+    out[10]=(a30*b04-a31*b02+a33*b00)*det;
+    out[11]=(a21*b02-a20*b04-a23*b00)*det;
+    out[12]=(a11*b07-a10*b09-a12*b06)*det;
+    out[13]=(a00*b09-a01*b07+a02*b06)*det;
+    out[14]=(a31*b01-a30*b03-a32*b00)*det;
+    out[15]=(a20*b03-a21*b01+a22*b00)*det;
+    return out;
+  },
+  transformPt(m, x, y, z) {
+    const w = m[3]*x + m[7]*y + m[11]*z + m[15] || 1;
+    return [
+      (m[0]*x + m[4]*y + m[8]*z + m[12]) / w,
+      (m[1]*x + m[5]*y + m[9]*z + m[13]) / w,
+      (m[2]*x + m[6]*y + m[10]*z + m[14]) / w,
+      w
+    ];
+  }
+};
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+}
+
+/* ============================================================
+   3. CUSTOM PURE-JS WEBGL 1.0 3D ENGINE
+   ============================================================ */
+const canvas = document.getElementById('gl');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+if (!gl) {
+  document.body.innerHTML = '<div style="display:grid;place-items:center;height:100vh;font-family:sans-serif;text-align:center;padding:24px;"><div><h2>WebGL is needed for PawCare Clinic 3D</h2><p>Please enable hardware acceleration or open in a modern browser (Chrome, Safari, Firefox, Edge).</p></div></div>';
+  throw new Error('No WebGL');
+}
+
+const VS = `
+attribute vec3 aPos;
+attribute vec3 aNorm;
+uniform mat4 uModel;
+uniform mat4 uVP;
+varying vec3 vNorm;
+varying vec3 vWorldPos;
+void main() {
+  vec4 wp = uModel * vec4(aPos, 1.0);
+  vWorldPos = wp.xyz;
+  // Normal transform with safe inverse-length approximation for uniform/gentle non-uniform scales
+  mat3 nm = mat3(uModel[0].xyz, uModel[1].xyz, uModel[2].xyz);
+  vec3 c0 = nm[0] / max(0.0001, dot(nm[0], nm[0]));
+  vec3 c1 = nm[1] / max(0.0001, dot(nm[1], nm[1]));
+  vec3 c2 = nm[2] / max(0.0001, dot(nm[2], nm[2]));
+  vNorm = normalize(mat3(c0, c1, c2) * aNorm);
+  gl_Position = uVP * wp;
+}`;
+
+const FS = `
+precision mediump float;
+varying vec3 vNorm;
+varying vec3 vWorldPos;
+uniform vec3 uColor;
+uniform vec3 uEmissive;
+uniform float uAlpha;
+uniform float uUnlit;
+uniform float uSpec;
+uniform vec3 uCamPos;
+uniform vec3 uFogColor;
+void main() {
+  vec3 col = uColor;
+  if (uUnlit < 0.5) {
+    vec3 N = normalize(vNorm);
+    vec3 L = normalize(vec3(0.42, 0.88, 0.48));
+    // Cozy wrapped pastel diffuse so shadows feel warm, never harsh black
+    float ndl = dot(N, L);
+    float diff = smoothstep(-0.35, 0.85, ndl) * 0.62 + 0.38;
+    // Soft hemisphere sky/floor bounce
+    vec3 skyCol = vec3(0.95, 0.99, 1.0);
+    vec3 groundCol = vec3(0.98, 0.88, 0.78);
+    vec3 hemi = mix(groundCol, skyCol, N.y * 0.5 + 0.5);
+    // Cute rim light
+    vec3 V = normalize(uCamPos - vWorldPos);
+    float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.18;
+    // Gentle glossy specular for eyes, noses, ceramic, bottles
+    vec3 H = normalize(L + V);
+    float spec = pow(max(dot(N, H), 0.0), 28.0) * uSpec;
+    col = uColor * (hemi * 0.42 + vec3(1.0, 0.97, 0.92) * diff * 0.68) + vec3(1.0, 0.99, 0.96) * (rim + spec);
+  }
+  col += uEmissive;
+  float dist = length(uCamPos - vWorldPos);
+  float fog = smoothstep(26.0, 52.0, dist);
+  col = mix(col, uFogColor, fog * 0.55);
+  gl_FragColor = vec4(col, uAlpha);
+}`;
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  return s;
+}
+const prog = gl.createProgram();
+gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const loc = {
+  aPos: gl.getAttribLocation(prog, 'aPos'),
+  aNorm: gl.getAttribLocation(prog, 'aNorm'),
+  uModel: gl.getUniformLocation(prog, 'uModel'),
+  uVP: gl.getUniformLocation(prog, 'uVP'),
+  uColor: gl.getUniformLocation(prog, 'uColor'),
+  uEmissive: gl.getUniformLocation(prog, 'uEmissive'),
+  uAlpha: gl.getUniformLocation(prog, 'uAlpha'),
+  uUnlit: gl.getUniformLocation(prog, 'uUnlit'),
+  uSpec: gl.getUniformLocation(prog, 'uSpec'),
+  uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
+  uFogColor: gl.getUniformLocation(prog, 'uFogColor'),
+};
+
+function createMesh(pos, norm, idx) {
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(pos), gl.STATIC_DRAW);
+  const nbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, nbo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(norm), gl.STATIC_DRAW);
+  const ibo = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ibo);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  return { vbo, nbo, ibo, count: idx.length };
+}
+
+function buildBox() {
+  const p = [], n = [], i = [];
+  const faces = [
+    [[0,0,1], [[-.5,-.5,.5],[.5,-.5,.5],[.5,.5,.5],[-.5,.5,.5]]],
+    [[0,0,-1], [[.5,-.5,-.5],[-.5,-.5,-.5],[-.5,.5,-.5],[.5,.5,-.5]]],
+    [[1,0,0], [[.5,-.5,.5],[.5,-.5,-.5],[.5,.5,-.5],[.5,.5,.5]]],
+    [[-1,0,0], [[-.5,-.5,-.5],[-.5,-.5,.5],[-.5,.5,.5],[-.5,.5,-.5]]],
+    [[0,1,0], [[-.5,.5,.5],[.5,.5,.5],[.5,.5,-.5],[-.5,.5,-.5]]],
+    [[0,-1,0], [[-.5,-.5,-.5],[.5,-.5,-.5],[.5,-.5,.5],[-.5,-.5,.5]]],
+  ];
+  faces.forEach((f, fi) => {
+    const b = fi * 4;
+    f[1].forEach(v => { p.push(...v); n.push(...f[0]); });
+    i.push(b, b+1, b+2, b, b+2, b+3);
+  });
+  return createMesh(p, n, i);
+}
+
+function buildSphere(lat = 12, lon = 16) {
+  const p = [], n = [], idx = [];
+  for (let y = 0; y <= lat; y++) {
+    const th = y * Math.PI / lat, st = Math.sin(th), ct = Math.cos(th);
+    for (let x = 0; x <= lon; x++) {
+      const ph = x * Math.PI * 2 / lon, sp = Math.sin(ph), cp = Math.cos(ph);
+      const vx = cp * st, vy = ct, vz = sp * st;
+      p.push(vx * 0.5, vy * 0.5, vz * 0.5);
+      n.push(vx, vy, vz);
+    }
+  }
+  for (let y = 0; y < lat; y++) {
+    for (let x = 0; x < lon; x++) {
+      const a = y*(lon+1)+x, b = a+lon+1;
+      idx.push(a, a+1, b, b, a+1, b+1);
+    }
+  }
+  return createMesh(p, n, idx);
+}
+
+function buildCylinder(seg = 16, topR = 0.5, botR = 0.5) {
+  const p = [], n = [], idx = [];
+  // Side
+  for (let s = 0; s <= seg; s++) {
+    const a = s * Math.PI * 2 / seg, c = Math.cos(a), sn = Math.sin(a);
+    p.push(c*botR, -0.5, sn*botR); n.push(c, 0, sn);
+    p.push(c*topR,  0.5, sn*topR); n.push(c, 0, sn);
+  }
+  for (let s = 0; s < seg; s++) {
+    const b = s*2;
+    idx.push(b, b+1, b+2, b+1, b+3, b+2);
+  }
+  // Top cap
+  const tc = p.length / 3;
+  p.push(0, 0.5, 0); n.push(0, 1, 0);
+  for (let s = 0; s <= seg; s++) {
+    const a = s * Math.PI * 2 / seg;
+    p.push(Math.cos(a)*topR, 0.5, Math.sin(a)*topR); n.push(0, 1, 0);
+  }
+  for (let s = 0; s < seg; s++) idx.push(tc, tc+s+2, tc+s+1);
+  // Bot cap
+  const bc = p.length / 3;
+  p.push(0, -0.5, 0); n.push(0, -1, 0);
+  for (let s = 0; s <= seg; s++) {
+    const a = s * Math.PI * 2 / seg;
+    p.push(Math.cos(a)*botR, -0.5, Math.sin(a)*botR); n.push(0, -1, 0);
+  }
+  for (let s = 0; s < seg; s++) idx.push(bc, bc+s+1, bc+s+2);
+  return createMesh(p, n, idx);
+}
+
+function buildCone(seg = 14) {
+  return buildCylinder(seg, 0.02, 0.5);
+}
+
+function buildTorus(maj = 0.4, min = 0.1, ms = 18, ns = 10) {
+  const p = [], n = [], idx = [];
+  for (let i = 0; i <= ms; i++) {
+    const u = i * Math.PI * 2 / ms, cu = Math.cos(u), su = Math.sin(u);
+    for (let j = 0; j <= ns; j++) {
+      const v = j * Math.PI * 2 / ns, cv = Math.cos(v), sv = Math.sin(v);
+      const r = maj + min * cv;
+      p.push(r * cu, min * sv, r * su);
+      n.push(cu * cv, sv, su * cv);
+    }
+  }
+  for (let i = 0; i < ms; i++) {
+    for (let j = 0; j < ns; j++) {
+      const a = i*(ns+1)+j, b = a+ns+1;
+      idx.push(a, a+1, b, b, a+1, b+1);
+    }
+  }
+  return createMesh(p, n, idx);
+}
+
+function buildPlane() {
+  const p = [-.5,0,.5, .5,0,.5, .5,0,-.5, -.5,0,-.5];
+  const n = [0,1,0, 0,1,0, 0,1,0, 0,1,0];
+  return createMesh(p, n, [0,1,2, 0,2,3]);
+}
+
+function buildDisc(seg = 18) {
+  const p = [0,0,0], n = [0,1,0], idx = [];
+  for (let s = 0; s <= seg; s++) {
+    const a = s * Math.PI * 2 / seg;
+    p.push(Math.cos(a)*0.5, 0, Math.sin(a)*0.5);
+    n.push(0, 1, 0);
+  }
+  for (let s = 0; s < seg; s++) idx.push(0, s+2, s+1);
+  return createMesh(p, n, idx);
+}
+
+const MESH = {
+  box: buildBox(),
+  sphere: buildSphere(12, 16),
+  cyl: buildCylinder(16, 0.5, 0.5),
+  cup: buildCylinder(14, 0.5, 0.36),
+  cone: buildCone(14),
+  torus: buildTorus(0.42, 0.08, 20, 8),
+  plane: buildPlane(),
+  disc: buildDisc(20),
+};
+
+// Reusable matrix stack for hierarchical 3D characters & furniture
+const matStack = [M4.id()];
+const tmpMat = new Float32Array(16);
+const tmpWorld = new Float32Array(16);
+let colorCache = new Map();
+function rgb(hex) {
+  let c = colorCache.get(hex);
+  if (!c) { c = hexToRgb(hex); colorCache.set(hex, c); }
+  return c;
+}
+
+const transparentQueue = [];
+
+function pushT(tx=0, ty=0, tz=0, rx=0, ry=0, rz=0, sx=1, sy=1, sz=1) {
+  M4.trs(tx, ty, tz, rx, ry, rz, sx, sy, sz, tmpMat);
+  const top = matStack[matStack.length - 1];
+  const next = new Float32Array(16);
+  M4.mul(top, tmpMat, next);
+  matStack.push(next);
+}
+function popT() { matStack.pop(); }
+
+let boundMesh = null;
+function bindMesh(mesh) {
+  if (boundMesh === mesh) return;
+  boundMesh = mesh;
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vbo);
+  gl.enableVertexAttribArray(loc.aPos);
+  gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nbo);
+  gl.enableVertexAttribArray(loc.aNorm);
+  gl.vertexAttribPointer(loc.aNorm, 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ibo);
+}
+
+function drawMeshNow(mesh, modelMat, color, opts) {
+  bindMesh(mesh);
+  gl.uniformMatrix4fv(loc.uModel, false, modelMat);
+  const c = rgb(color);
+  gl.uniform3f(loc.uColor, c[0], c[1], c[2]);
+  if (opts && opts.emissive) {
+    const e = rgb(opts.emissive);
+    const es = opts.emissiveStr || 0.6;
+    gl.uniform3f(loc.uEmissive, e[0]*es, e[1]*es, e[2]*es);
+  } else {
+    gl.uniform3f(loc.uEmissive, 0, 0, 0);
+  }
+  gl.uniform1f(loc.uAlpha, opts && opts.alpha !== undefined ? opts.alpha : 1);
+  gl.uniform1f(loc.uUnlit, opts && opts.unlit ? 1 : 0);
+  gl.uniform1f(loc.uSpec, opts && opts.spec !== undefined ? opts.spec : 0.12);
+  gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+}
+
+function draw(meshName, color, tx=0, ty=0, tz=0, sx=1, sy=1, sz=1, rx=0, ry=0, rz=0, opts=null) {
+  M4.trs(tx, ty, tz, rx, ry, rz, sx, sy, sz, tmpMat);
+  const top = matStack[matStack.length - 1];
+  M4.mul(top, tmpMat, tmpWorld);
+  const mesh = MESH[meshName];
+  if (opts && opts.alpha !== undefined && opts.alpha < 0.99) {
+    transparentQueue.push({ mesh, mat: new Float32Array(tmpWorld), color, opts });
+  } else {
+    drawMeshNow(mesh, tmpWorld, color, opts);
+  }
+}
+
+function drawShadow(x, z, rx, rz, alpha=0.17, y=0.015) {
+  draw('disc', '#6b4c3b', x, y, z, rx*2, 1, rz*2, 0, 0, 0, { unlit: true, alpha });
+}
+
+/* ============================================================
+   4. CAMERA & PROJECTION
+   ============================================================ */
+const CAM_PRESETS = [
+  { name: 'Overview', yaw: 0.0, pitch: 0.68, dist: 16.5, tx: 0, tz: 0.4, follow: false },
+  { name: 'Cozy Angle', yaw: -0.28, pitch: 0.56, dist: 15.6, tx: 0, tz: 0.0, follow: false },
+  { name: 'Follow Nurse', yaw: 0.0, pitch: 0.58, dist: 10.6, tx: 0, tz: 0, follow: true },
+];
+const cam = {
+  preset: 0,
+  yaw: 0.0, pitch: 0.68, dist: 16.5, tx: 0, tz: 0.4,
+  tYaw: 0.0, tPitch: 0.68, tDist: 16.5, tTx: 0, tTz: 0.4,
+  eye: [0, 12, 12],
+  vp: M4.id(),
+  invVP: M4.id(),
+};
+
+function updateCamera(dt) {
+  if (CAM_PRESETS[cam.preset].follow && state.started) {
+    cam.tTx = nurse.x * 0.85;
+    cam.tTz = nurse.z * 0.72;
+  }
+  const k = Math.min(1, dt * 7);
+  cam.yaw += (cam.tYaw - cam.yaw) * k;
+  cam.pitch += (cam.tPitch - cam.pitch) * k;
+  cam.dist += (cam.tDist - cam.dist) * k;
+  cam.tx += (cam.tTx - cam.tx) * k;
+  cam.tz += (cam.tTz - cam.tz) * k;
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  cam.eye[0] = cam.tx + Math.sin(cam.yaw) * cp * cam.dist;
+  cam.eye[1] = 0.8 + sp * cam.dist;
+  cam.eye[2] = cam.tz + Math.cos(cam.yaw) * cp * cam.dist;
+  const proj = M4.persp(0.62, canvas.width / Math.max(1, canvas.height), 0.5, 90);
+  const view = M4.lookAt(cam.eye, [cam.tx, 0.75, cam.tz], [0, 1, 0]);
+  cam.vp = M4.mul(proj, view);
+  cam.invVP = M4.invert(cam.vp);
+}
+
+function projectToScreen(x, y, z) {
+  const p = M4.transformPt(cam.vp, x, y, z);
+  if (p[3] <= 0.01) return null;
+  const cw = canvas.clientWidth || window.innerWidth;
+  const ch = canvas.clientHeight || window.innerHeight;
+  return {
+    x: (p[0] * 0.5 + 0.5) * cw,
+    y: (-p[1] * 0.5 + 0.5) * ch,
+    w: p[3],
+  };
+}
+
+function screenRay(clientX, clientY) {
+  const rect = canvas.getBoundingClientRect();
+  const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
+  const p0 = M4.transformPt(cam.invVP, nx, ny, -1);
+  const p1 = M4.transformPt(cam.invVP, nx, ny, 1);
+  const dx = p1[0]-p0[0], dy = p1[1]-p0[1], dz = p1[2]-p0[2];
+  const l = Math.hypot(dx, dy, dz) || 1;
+  return { o: [p0[0], p0[1], p0[2]], d: [dx/l, dy/l, dz/l] };
+}
+
+/* ============================================================
+   5. GAME DATA, WORLD STATIONS & STATE
+   ============================================================ */
+const LEVELS = [
+  null,
+  { id: 1, name: 'Morning Calm',  icon: '☀️', sky: [0.84, 0.94, 0.98], win: '#a5d8ff', fog: [0.88, 0.95, 0.98], beamAlpha: 0.16, beamCol: '#fffbe6', wall: '#dceee7', rate: 0.85, emergGap: 38, docGap: 20, visGap: 24, maxEmerg: 1, night: false, startHour: 8 },
+  { id: 2, name: 'Visiting Rush', icon: '🌤️', sky: [0.98, 0.91, 0.80], win: '#ffd6a5', fog: [0.97, 0.92, 0.84], beamAlpha: 0.20, beamCol: '#ffe8b8', wall: '#e5efe4', rate: 1.02, emergGap: 32, docGap: 16, visGap: 16, maxEmerg: 1, night: false, startHour: 13 },
+  { id: 3, name: 'Night Watch',   icon: '🌙', sky: [0.58, 0.66, 0.82], win: '#3b4e7c', fog: [0.64, 0.70, 0.82], beamAlpha: 0.12, beamCol: '#ffe29e', wall: '#cfdce6', rate: 1.12, emergGap: 29, docGap: 18, visGap: 26, maxEmerg: 2, night: true,  startHour: 20 },
+  { id: 4, name: 'Paw Care Rush', icon: '🌈', sky: [0.80, 0.93, 0.99], win: '#93d5ff', fog: [0.84, 0.94, 0.99], beamAlpha: 0.18, beamCol: '#fff3c4', wall: '#d8ece6', rate: 1.28, emergGap: 24, docGap: 14, visGap: 15, maxEmerg: 2, night: false, startHour: 9 },
+];
+function curLevel() { return LEVELS[Math.min(4, Math.max(1, state.day))] || LEVELS[4]; }
+
+const NURSE_SKINS = {
+  bunny:  { name: 'Mochi', species: 'bunny',  fur: '#fff6ee', earIn: '#ffcad4', scrub: '#5ac8ad', pants: '#3ea58d', emoji: '🐰' },
+  shiba:  { name: 'Hina',  species: 'shiba',  fur: '#f2b86d', earIn: '#ffe4c4', scrub: '#6ab8ef', pants: '#4590c8', emoji: '🐶' },
+  cat:    { name: 'Koko',  species: 'cat',    fur: '#f5efe9', earIn: '#ffb3c1', scrub: '#ff8a80', pants: '#dc6359', emoji: '🐱' },
+  panda:  { name: 'Pip',   species: 'panda',  fur: '#d96b43', earIn: '#fff1e6', scrub: '#f28db8', pants: '#cf6493', emoji: '🐼' },
+  otter:  { name: 'Toby',  species: 'otter',  fur: '#9c7858', earIn: '#f1d4b3', scrub: '#f7b84b', pants: '#d18d22', emoji: '🦦' },
+};
+
+const PATIENT_ROSTER = [
+  { name: 'Barnaby',  species: 'bear',    fur: '#c68a52', muzzle: '#f1d4b3', blanket: '#ffd6a5', cond: 'Hip Recovery',     emoji: '🐻' },
+  { name: 'Pippin',   species: 'cat',     fur: '#f7b267', muzzle: '#fff4e6', blanket: '#cfe8ff', cond: 'Fever & Sniffles', emoji: '🐱' },
+  { name: 'Clover',   species: 'bunny',   fur: '#e8ddd6', muzzle: '#ffffff', blanket: '#d9f2e4', cond: 'Sprained Paw',     emoji: '🐰' },
+  { name: 'Waddles',  species: 'duck',    fur: '#ffe066', muzzle: '#ff922b', blanket: '#ffd8e8', cond: 'Breathing Rest',   emoji: '🐥' },
+  { name: 'Miso',     species: 'panda',   fur: '#d96b43', muzzle: '#fff4e6', blanket: '#ffe5d9', cond: 'Warm-Up Care',     emoji: '🐼' },
+  { name: 'Ollie',    species: 'otter',   fur: '#9c7858', muzzle: '#efe0d0', blanket: '#c8f0ee', cond: 'Post-Op Check',    emoji: '🦦' },
+  { name: 'Sora',     species: 'penguin', fur: '#536278', muzzle: '#ffffff', blanket: '#d4e8ff', cond: 'Allergy Rest',     emoji: '🐧' },
+  { name: 'Cinnamon', species: 'shiba',   fur: '#e9ab63', muzzle: '#fff7ee', blanket: '#ffefc2', cond: 'Tummy Recovery',   emoji: '🐶' },
+  { name: 'Bramble',  species: 'bear',    fur: '#8e6c56', muzzle: '#dec5b0', blanket: '#e2d6ff', cond: 'Sleep Study',      emoji: '🐻' },
+  { name: 'Mittens',  species: 'cat',     fur: '#a3a8b8', muzzle: '#ffffff', blanket: '#ffd8e8', cond: 'Flu Recovery',     emoji: '🐈' },
+  { name: 'Daisy',    species: 'bunny',   fur: '#f2d0c2', muzzle: '#fff9f5', blanket: '#cdecf7', cond: 'Mobility Rehab',   emoji: '🐇' },
+  { name: 'Pebble',   species: 'duck',    fur: '#f7f4dc', muzzle: '#f79d40', blanket: '#d5f5d7', cond: 'Gentle Monitor',   emoji: '🐤' },
+];
+
+const VISITOR_TYPES = [
+  { name: 'Mama Bear', species: 'bear',     fur: '#b67d4b', gift: 'flowers', emoji: '🌷', coat: '#f4a261' },
+  { name: 'Nutty',     species: 'cat',      fur: '#d97f4a', gift: 'balloon', emoji: '🎈', coat: '#74c69d' },
+  { name: 'Pip',       species: 'duck',     fur: '#90be6d', gift: 'basket',  emoji: '🧺', coat: '#f9c74f' },
+  { name: 'Grandpa',   species: 'tortoise', fur: '#6a994e', gift: 'flowers', emoji: '🍵', coat: '#8d6e5a' },
+  { name: 'Bella',     species: 'lamb',     fur: '#f7f3ee', gift: 'balloon', emoji: '💗', coat: '#f28db8' },
+  { name: 'Chico',     species: 'hamster',  fur: '#e9c46a', gift: 'basket',  emoji: '🌻', coat: '#65b8f0' },
+];
+
+const DOCTOR_TYPES = [
+  { id: 'hoot',     name: 'Dr. Hoot',     emoji: '🦉', species: 'owl', fur: '#8d6e5a', muzzle: '#f4dec0', earIn: '#6d5041', tie: '#ff7c70', stripe: '#65b8f0' },
+  { id: 'whiskers', name: 'Dr. Whiskers', emoji: '🐱', species: 'cat', fur: '#e8e0d8', muzzle: '#ffffff', earIn: '#ffb3c1', tie: '#4ec4a8', stripe: '#f28db8' },
+];
+
+const POS_LIST = [
+  { id: 'back',  label: 'Back',    emoji: '🛏️' },
+  { id: 'left',  label: 'Left',    emoji: '↩️' },
+  { id: 'right', label: 'Right',   emoji: '↪️' },
+  { id: 'sit',   label: 'Sit Up',  emoji: '🪑' },
+];
+const POS_MAP = Object.fromEntries(POS_LIST.map(p => [p.id, p]));
+
+const ITEM_INFO = {
+  water:  { label: 'Water Cup',   emoji: '💧' },
+  soup:   { label: 'Honey Soup',  emoji: '🍲' },
+  meds:   { label: 'Medicine',    emoji: '💊' },
+  towel:  { label: 'Warm Towel',  emoji: '🧴' },
+  sheets: { label: 'Fresh Sheet', emoji: '🛏️' },
+  crate:  { label: 'Med Crate',   emoji: '📦' },
+  mop:    { label: 'Mop',         emoji: '🧹' },
+  chart:  { label: 'Exam Chart',  emoji: '📋' },
+};
+
+const STATIONS = [
+  { id: 'pantry-water', label: 'Water',      emoji: '💧', x: -6.9, z: 1.0,  sx: -5.3, sz: 1.0 },
+  { id: 'pantry-soup',  label: 'Soup',       emoji: '🍲', x: -6.9, z: 2.35, sx: -5.3, sz: 2.35 },
+  { id: 'meds',         label: 'Med Cart',   emoji: '💊', x: -6.6, z: 4.15, sx: -5.0, sz: 4.15 },
+  { id: 'linen',        label: 'Linen',      emoji: '🧺', x:  6.9, z: 1.55, sx:  4.9, sz: 1.55 },
+  { id: 'sink',         label: 'Hand Wash',  emoji: '🧼', x:  6.9, z: 3.95, sx:  5.3, sz: 3.95 },
+  { id: 'station',      label: 'Nurse Desk', emoji: '📋', x:  0.0, z: 1.65, sx:  0.0, sz: 3.05 },
+  { id: 'mop',          label: 'Mop Caddy',  emoji: '🧹', x: -4.1, z: 4.85, sx: -3.1, sz: 4.25 },
+];
+const STATION_MAP = Object.fromEntries(STATIONS.map(s => [s.id, s]));
+
+// Clear open-floor stand positions in front of each bed so nobody clips through beds/tables!
+const BED_COORDS = [
+  { id: 0, x: -5.4, z: -3.15, standX: -5.4, standZ: -1.0, docX: -6.3, docZ: -1.05, visX: -4.4, visZ: -1.05 },
+  { id: 1, x: -1.8, z: -3.15, standX: -1.8, standZ: -1.0, docX: -2.7, docZ: -1.05, visX: -0.8, visZ: -1.05 },
+  { id: 2, x:  1.8, z: -3.15, standX:  1.8, standZ: -1.0, docX:  0.9, docZ: -1.05, visX:  2.8, visZ: -1.05 },
+  { id: 3, x:  5.4, z: -3.15, standX:  5.4, standZ: -1.0, docX:  4.5, docZ: -1.05, visX:  6.4, visZ: -1.05 },
+];
+
+// Solid Furniture Obstacle AABBs [minX, maxX, minZ, maxZ]
+const OBSTACLES = [
+  [-6.65, -4.05, -4.75, -1.68], // Bed 1 + IV + bedside table
+  [-3.05, -0.45, -4.75, -1.68], // Bed 2
+  [ 0.55,  3.15, -4.75, -1.68], // Bed 3
+  [ 4.15,  6.75, -4.75, -1.68], // Bed 4
+  [-1.80,  2.28,  0.98,  2.32], // Central Nurse Desk + Pedal Trash Bin
+  [-8.55, -6.12,  0.05,  3.22], // Left Pantry
+  [-7.55, -5.85,  3.58,  5.35], // Med Cart + Sharps Bin
+  [ 5.55,  8.55,  0.55,  2.55], // Linen Cabinet + Hamper
+  [ 6.20,  8.55,  3.22,  4.68], // Hand-Wash Sink
+  [-4.52, -3.68,  4.45,  5.25], // Mop Caddy
+  [ 0.78,  3.02,  5.00,  5.90], // Waiting Bench
+];
+
+// Fast A* Grid Pathfinding (prevents Nurse, Doctors & Visitors walking through ANY furniture!)
+const NAV = {
+  cell: 0.5, minX: -8.0, minZ: -5.5, cols: 33, rows: 24, pad: 0.36,
+  grid: null,
+  init() {
+    this.grid = new Uint8Array(this.cols * this.rows);
+    for (let r = 0; r < this.rows; r++) {
+      for (let c = 0; c < this.cols; c++) {
+        const x = this.minX + c * this.cell;
+        const z = this.minZ + r * this.cell;
+        if (x < -7.75 || x > 7.75 || z < -5.1 || z > 5.85) {
+          this.grid[r * this.cols + c] = 1; continue;
+        }
+        // Keep doorway entrance open
+        const inDoor = (x > -2.5 && x < -1.1 && z > 5.2);
+        let blocked = 0;
+        if (!inDoor) {
+          for (let i = 0; i < OBSTACLES.length; i++) {
+            const [a, b, d, e] = OBSTACLES[i];
+            if (x > a - this.pad && x < b + this.pad && z > d - this.pad && z < e + this.pad) {
+              blocked = 1; break;
+            }
+          }
+        }
+        this.grid[r * this.cols + c] = blocked;
+      }
+    }
+  },
+  toCell(x, z) {
+    return [
+      Math.max(0, Math.min(this.cols - 1, Math.round((x - this.minX) / this.cell))),
+      Math.max(0, Math.min(this.rows - 1, Math.round((z - this.minZ) / this.cell))),
+    ];
+  },
+  toWorld(c, r) { return { x: this.minX + c * this.cell, z: this.minZ + r * this.cell }; },
+  blocked(c, r) {
+    if (c < 0 || r < 0 || c >= this.cols || r >= this.rows) return true;
+    return this.grid[r * this.cols + c] === 1;
+  },
+  nearestFree(c, r) {
+    if (!this.blocked(c, r)) return [c, r];
+    for (let rad = 1; rad <= 6; rad++) {
+      let best = null, bd = 999;
+      for (let dr = -rad; dr <= rad; dr++) {
+        for (let dc = -rad; dc <= rad; dc++) {
+          if (Math.abs(dr) !== rad && Math.abs(dc) !== rad) continue;
+          const nc = c + dc, nr = r + dr;
+          if (!this.blocked(nc, nr)) {
+            const dd = dc*dc + dr*dr;
+            if (dd < bd) { bd = dd; best = [nc, nr]; }
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return [16, 10];
+  },
+  lineClear(x0, z0, x1, z1) {
+    const dist = Math.hypot(x1 - x0, z1 - z0);
+    const steps = Math.ceil(dist / 0.22);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps;
+      const [c, r] = this.toCell(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t);
+      if (this.blocked(c, r)) return false;
+    }
+    return true;
+  },
+  findPath(sx, sz, gx, gz) {
+    if (!this.grid) this.init();
+    const [sc0, sr0] = this.toCell(sx, sz);
+    const [gc0, gr0] = this.toCell(gx, gz);
+    const [sc, sr] = this.nearestFree(sc0, sr0);
+    const [gc, gr] = this.nearestFree(gc0, gr0);
+    const endW = this.toWorld(gc, gr);
+    if (sc === gc && sr === gr) return [endW];
+    if (this.lineClear(sx, sz, endW.x, endW.z)) return [endW];
+
+    const N = this.cols * this.rows;
+    const gScore = new Float32Array(N).fill(1e9);
+    const came = new Int32Array(N).fill(-1);
+    const closed = new Uint8Array(N);
+    const sIdx = sr * this.cols + sc;
+    const gIdx = gr * this.cols + gc;
+    gScore[sIdx] = 0;
+    const open = [sIdx];
+    const fScore = new Float32Array(N).fill(1e9);
+    fScore[sIdx] = Math.hypot(gc - sc, gr - sr);
+    const dirs = [[1,0,1],[-1,0,1],[0,1,1],[0,-1,1],[1,1,1.414],[-1,1,1.414],[1,-1,1.414],[-1,-1,1.414]];
+
+    let found = false;
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (fScore[open[i]] < fScore[open[bi]]) bi = i;
+      const cur = open.splice(bi, 1)[0];
+      if (cur === gIdx) { found = true; break; }
+      if (closed[cur]) continue;
+      closed[cur] = 1;
+      const cr = (cur / this.cols) | 0, cc = cur - cr * this.cols;
+      for (let d = 0; d < 8; d++) {
+        const [dc, dr, cost] = dirs[d];
+        const nc = cc + dc, nr = cr + dr;
+        if (this.blocked(nc, nr)) continue;
+        if (dc !== 0 && dr !== 0 && (this.blocked(cc + dc, cr) || this.blocked(cc, cr + dr))) continue;
+        const ni = nr * this.cols + nc;
+        if (closed[ni]) continue;
+        const ng = gScore[cur] + cost;
+        if (ng < gScore[ni]) {
+          came[ni] = cur;
+          gScore[ni] = ng;
+          fScore[ni] = ng + Math.hypot(gc - nc, gr - nr);
+          open.push(ni);
+        }
+      }
+    }
+    if (!found) return [endW];
+    const raw = [];
+    for (let k = gIdx; k !== -1 && k !== sIdx; k = came[k]) {
+      const r = (k / this.cols) | 0, c = k - r * this.cols;
+      raw.push(this.toWorld(c, r));
+    }
+    raw.reverse();
+    // Smooth path via line-of-sight pruning
+    const smooth = [];
+    let anchorX = sx, anchorZ = sz;
+    let i = 0;
+    while (i < raw.length) {
+      let far = i;
+      for (let j = raw.length - 1; j > i; j--) {
+        if (this.lineClear(anchorX, anchorZ, raw[j].x, raw[j].z)) { far = j; break; }
+      }
+      smooth.push(raw[far]);
+      anchorX = raw[far].x; anchorZ = raw[far].z;
+      i = far + 1;
+    }
+    return smooth;
+  },
+  resolveCollision(x, z, r = 0.36) {
+    let nx = Math.max(-7.75, Math.min(7.75, x));
+    let nz = Math.max(-4.95, Math.min(5.65, z));
+    for (let i = 0; i < OBSTACLES.length; i++) {
+      const [minX, maxX, minZ, maxZ] = OBSTACLES[i];
+      const cx = Math.max(minX, Math.min(maxX, nx));
+      const cz = Math.max(minZ, Math.min(maxZ, nz));
+      const dx = nx - cx, dz = nz - cz;
+      const d2 = dx*dx + dz*dz;
+      if (d2 < r*r) {
+        if (d2 > 0.0001) {
+          const d = Math.sqrt(d2);
+          nx = cx + (dx / d) * r;
+          nz = cz + (dz / d) * r;
+        } else {
+          // Inside box: push out along nearest edge
+          const dl = nx - minX, dr = maxX - nx, dt = nz - minZ, db = maxZ - nz;
+          const m = Math.min(dl, dr, dt, db);
+          if (m === dl) nx = minX - r;
+          else if (m === dr) nx = maxX + r;
+          else if (m === dt) nz = minZ - r;
+          else nz = maxZ + r;
+        }
+      }
+    }
+    return { x: nx, z: nz };
+  },
+};
+NAV.init();
+
+const SHIFT_DURATION = 165; // ~2m45s lively shift
+
+const state = {
+  started: false,
+  paused: false,
+  speed: 1,
+  autoAssist: false,
+  day: 1,
+  shiftTime: 0,
+  score: 0,
+  cleanStreak: 1,
+  cleanHandsCharges: 2,
+  selectedBed: null,
+  selectedEntity: null,
+  time: 0,
+  hoverTarget: null,
+  medStock: 5,
+  laundryPile: 0,
+  chartQueue: 0,
+  patients: [],
+  spills: [],
+  doctor: null,
+  visitors: [],
+  particles: [],
+  floats: [],
+  nextDoctorIn: 19,
+  nextVisitorIn: 24,
+  nextSpillIn: 28,
+  nextEmergIn: 36,
+  nextChoreIn: 22,
+  rosterIdx: 4,
+  activeMiniGame: null,
+  stats: {
+    care: 0, repos: 0, emerg: 0, docAssists: 0, visitors: 0, chores: 0, discharged: 0
+  },
+  nurseSkin: 'bunny',
+};
+
+const nurse = {
+  x: 0.0, z: 3.15, ry: Math.PI,
+  targetX: 0.0, targetZ: 3.15,
+  hasDest: false,
+  pendingAction: null,
+  holding: null,
+  walkPhase: 0,
+  bob: 0,
+  happyTimer: 0,
+  blink: 0,
+  nextBlink: 2.5,
+  slipTimer: 0,
+  speed: 4.5,
+};
+
+function makePatient(slotIdx, profile) {
+  const b = BED_COORDS[slotIdx];
+  return {
+    id: slotIdx,
+    x: b.x, z: b.z, standX: b.standX, standZ: b.standZ,
+    docX: b.docX, docZ: b.docZ, visX: b.visX, visZ: b.visZ,
+    name: profile.name, species: profile.species, fur: profile.fur,
+    muzzle: profile.muzzle, blanket: profile.blanket, cond: profile.cond, emoji: profile.emoji,
+    pos: 'back', targetPos: 'back',
+    posAnimRoll: 0, posAnimSit: 0,
+    recovery: 28 + Math.random() * 14,
+    mood: 76 + Math.random() * 14,
+    food: 68 + Math.random() * 18,
+    hygiene: 76 + Math.random() * 16,
+    pressure: 18 + Math.random() * 18, // 0..100 (>=70 warn, >=95 sore!)
+    need: null,          // 'water'|'soup'|'meds'|'towel'|'sheets'|'vitals'|'comfort'|'repo'
+    needTimer: 0,
+    needMax: 45,
+    nextNeedIn: 6 + slotIdx * 4.5,
+    emergency: null,     // 'fever'|'cough'|'iv'|'fall'|'breathing'
+    emergTimer: 0,
+    emergMax: 24,
+    docWaiting: false,
+    docCheckTimer: 0,
+    ivLevel: 100,
+    dirtySheets: false,
+    happyTimer: 0,
+    blink: 0,
+    nextBlink: 1.8 + Math.random() * 2.5,
+    visitBonusTimer: 0,
+    lastCareDesc: '',
+  };
+}
+
+function initShift(resetDay = false) {
+  if (resetDay) {
+    state.score = 0;
+    state.rosterIdx = 4;
+  }
+  const lv = curLevel();
+  state.shiftTime = 0;
+  state.cleanStreak = 1;
+  state.cleanHandsCharges = 2;
+  state.medStock = 5;
+  state.laundryPile = 0;
+  state.chartQueue = 1;
+  state.lampOut = false;
+  state.nextLampIn = lv.night ? 26 : 999;
+  state.spills = [];
+  state.visitors = [];
+  state.doctor = null;
+  state.particles = [];
+  state.floats = [];
+  state.selectedBed = null;
+  state.activeMiniGame = null;
+  state.nextDoctorIn = lv.docGap;
+  state.nextVisitorIn = lv.visGap;
+  state.nextSpillIn = Math.max(15, 28 - lv.id * 3);
+  state.nextEmergIn = lv.emergGap;
+  state.nextChoreIn = 18;
+  state.stats = { care: 0, repos: 0, emerg: 0, docAssists: 0, visitors: 0, chores: 0, discharged: 0 };
+
+  if (resetDay || state.patients.length === 0) {
+    const startOff = ((lv.id - 1) * 2) % PATIENT_ROSTER.length;
+    state.patients = [0, 1, 2, 3].map(i => makePatient(i, PATIENT_ROSTER[(startOff + i) % PATIENT_ROSTER.length]));
+  } else {
+    state.patients.forEach((p, i) => {
+      if (p.recovery >= 95) {
+        state.patients[i] = makePatient(i, PATIENT_ROSTER[state.rosterIdx % PATIENT_ROSTER.length]);
+        state.rosterIdx++;
+      } else {
+        p.emergency = null; p.need = null; p.docWaiting = false;
+        p.pressure = Math.min(p.pressure, 30);
+        p.nextNeedIn = 5 + i * 3.5;
+      }
+    });
+  }
+  // Seed 2 cute gentle starter tasks so the ward immediately feels alive!
+  state.patients[0].pressure = 76;
+  state.patients[0].targetPos = 'left';
+  state.patients[1].need = lv.night ? 'chilly' : 'water';
+  state.patients[1].needTimer = 42;
+  state.patients[1].needMax = 42;
+  if (lv.night) state.patients[2].quietSleep = true;
+
+  nurse.x = 0; nurse.z = 3.2; nurse.ry = Math.PI;
+  nurse.hasDest = false; nurse.pendingAction = null; nurse.holding = null; nurse.path = [];
+  closeMiniGame();
+  document.getElementById('patient-card').classList.remove('open');
+  document.getElementById('summary-overlay').classList.remove('open');
+  document.getElementById('pause-overlay').classList.remove('open');
+  showBanner(`${lv.icon} Level ${lv.id}: ${lv.name} — Welcome, ${NURSE_SKINS[state.nurseSkin].name}!`, 'good');
+  updateHUD();
+}
+
+/* ============================================================
+   6. 3D MODELS — CUTE ANIMALS, BEDS & COZY CLINIC
+   ============================================================ */
+function drawAnimalHead(species, fur, muzzle, earIn, blink, opts = {}) {
+  const flush = opts.fever ? '#ff7d78' : '#ffb3c1';
+  const cheekAlpha = opts.fever ? 0.92 : 0.72;
+  // Main plush head
+  draw('sphere', fur, 0, 0, 0, 0.72, 0.64, 0.66, 0, 0, 0, { spec: 0.06 });
+
+  // Snout / Beak
+  if (species === 'duck' || species === 'penguin') {
+    draw('sphere', species === 'penguin' ? '#ffb703' : '#ff922b', 0, -0.07, 0.31, 0.28, 0.14, 0.24, 0, 0, 0, { spec: 0.25 });
+    if (species === 'duck') draw('sphere', fur, 0, 0.34, 0.03, 0.12, 0.16, 0.1, 0.2, 0, 0);
+    if (species === 'penguin') draw('sphere', '#ffffff', 0, -0.04, 0.18, 0.56, 0.44, 0.28);
+  } else if (species === 'owl') {
+    draw('sphere', '#f4dec0', 0, -0.02, 0.23, 0.56, 0.42, 0.28);
+    draw('cone', '#f4a261', 0, -0.06, 0.39, 0.13, 0.18, 0.15, Math.PI*0.55, 0, 0);
+  } else if (species === 'tortoise') {
+    draw('sphere', '#a7c957', 0, -0.08, 0.27, 0.34, 0.20, 0.22);
+    draw('sphere', '#3a5a40', 0, -0.03, 0.36, 0.07, 0.06, 0.06);
+  } else {
+    draw('sphere', muzzle || '#fff4e6', 0, -0.09, 0.28, 0.30, 0.20, 0.20);
+    draw('sphere', species === 'bunny' || species === 'lamb' ? '#ff99ac' : '#433229', 0, -0.04, 0.37, 0.085, 0.068, 0.07, 0, 0, 0, { spec: 0.45 });
+  }
+
+  // Ears / Tufts
+  const ew = opts.earWag || 0;
+  if (species === 'bear' || species === 'otter' || species === 'hamster' || species === 'panda') {
+    [-0.26, 0.26].forEach(sx => {
+      const sz = species === 'otter' ? 0.18 : 0.24;
+      draw('sphere', species === 'panda' ? '#ffffff' : fur, sx, species === 'otter' ? 0.22 : 0.28, -0.02, sz, sz, 0.16);
+      draw('sphere', earIn || '#f1d4b3', sx, species === 'otter' ? 0.22 : 0.28, 0.05, sz*0.54, sz*0.54, 0.08);
+    });
+    if (species === 'panda') {
+      // Cute dark red panda eye patches!
+      [-0.15, 0.15].forEach(px => draw('sphere', '#5a2d1f', px, 0.02, 0.24, 0.18, 0.16, 0.12));
+    }
+    if (species === 'hamster') {
+      [-0.22, 0.22].forEach(cx => draw('sphere', '#ffe0b2', cx, -0.07, 0.23, 0.18, 0.14, 0.14));
+    }
+  } else if (species === 'lamb') {
+    // Fluffy wool cloud on top & droopy ears!
+    draw('sphere', '#fffdf9', 0, 0.30, 0.0, 0.46, 0.26, 0.40);
+    draw('sphere', '#fffdf9', -0.22, 0.27, 0.02, 0.26, 0.22, 0.24);
+    draw('sphere', '#fffdf9',  0.22, 0.27, 0.02, 0.26, 0.22, 0.24);
+    [-0.36, 0.36].forEach((sx, idx) => draw('sphere', '#f2d9c9', sx, 0.06, -0.04, 0.20, 0.13, 0.14, 0, 0, idx===0 ? 0.4 : -0.4));
+  } else if (species === 'cat' || species === 'shiba') {
+    [-0.24, 0.24].forEach((sx, idx) => {
+      const rz = (idx === 0 ? 0.32 : -0.32) + ew * (idx === 0 ? 1 : -1);
+      draw('cone', fur, sx, 0.32, 0, 0.21, 0.28, 0.16, 0, 0, rz);
+      draw('cone', earIn || '#ffb3c1', sx * 0.96, 0.31, 0.05, 0.11, 0.16, 0.09, 0, 0, rz);
+    });
+  } else if (species === 'bunny') {
+    [-0.17, 0.17].forEach((sx, idx) => {
+      const flop = opts.floppy ? (idx === 0 ? 0.52 : -0.52) : (idx === 0 ? 0.12 : -0.12);
+      const yOff = opts.floppy ? 0.34 : 0.45;
+      pushT(sx, yOff, -0.04, -0.1, 0, flop + ew * (idx === 0 ? 1 : -1));
+      draw('sphere', fur, 0, 0.04, 0, 0.17, 0.48, 0.12);
+      draw('sphere', earIn || '#ffc2d1', 0, 0.03, 0.05, 0.09, 0.34, 0.06);
+      popT();
+    });
+  } else if (species === 'owl') {
+    [-0.24, 0.24].forEach((sx, idx) => {
+      draw('cone', '#6d5041', sx, 0.28, -0.02, 0.16, 0.22, 0.14, 0, 0, idx === 0 ? 0.45 : -0.45);
+    });
+  }
+
+  // Glossy Eyes (or blinking arcs)
+  [-0.15, 0.15].forEach(ex => {
+    if (blink || opts.eyesClosed) {
+      draw('box', '#3a2b24', ex, 0.05, 0.32, 0.10, 0.025, 0.03);
+    } else {
+      draw('sphere', '#2b1f1a', ex, 0.05, 0.30, 0.092, 0.108, 0.075, 0, 0, 0, { spec: 0.75 });
+      draw('sphere', '#ffffff', ex + 0.024, 0.082, 0.335, 0.032, 0.032, 0.02, 0, 0, 0, { unlit: true });
+    }
+  });
+
+  // Rosy Blush Cheeks
+  [-0.22, 0.22].forEach(cx => {
+    draw('sphere', flush, cx, -0.04, 0.27, 0.11, 0.068, 0.05, 0, 0, 0, { unlit: opts.fever, alpha: cheekAlpha });
+  });
+
+  // Dr. Hoot & Dr. Whiskers round golden glasses with side arms!
+  if (opts.glasses) {
+    [-0.15, 0.15].forEach((gx, gi) => {
+      draw('torus', '#f0b840', gx, 0.05, 0.335, 0.24, 0.24, 0.24, Math.PI/2, 0, 0, { spec: 0.65 });
+      draw('box', '#e0a22e', gi === 0 ? -0.29 : 0.29, 0.05, 0.22, 0.024, 0.024, 0.24, 0, gi === 0 ? -0.22 : 0.22, 0);
+    });
+    draw('box', '#f0b840', 0, 0.05, 0.34, 0.09, 0.024, 0.024);
+  }
+
+  // Nurse Cap with crisp red cross badge, pleated crest & back ribbon band!
+  if (opts.nurseCap) {
+    pushT(0, 0.31, 0.02, -0.14, 0, 0);
+    draw('box', '#ffffff', 0, 0.06, 0, 0.40, 0.15, 0.26);
+    draw('sphere', '#ffffff', 0, 0.13, -0.02, 0.38, 0.11, 0.24);
+    draw('box', opts.capTrim || '#5ac8ad', 0, 0.015, 0, 0.42, 0.04, 0.28);
+    // Front red cross badge
+    draw('box', '#ff6b6b', 0, 0.08, 0.138, 0.10, 0.032, 0.02, 0, 0, 0, { unlit: true });
+    draw('box', '#ff6b6b', 0, 0.08, 0.138, 0.032, 0.10, 0.02, 0, 0, 0, { unlit: true });
+    // Cute back bow/ribbon so the cap reads clearly from behind too!
+    draw('sphere', opts.capTrim || '#ff8fab', -0.08, 0.03, -0.145, 0.10, 0.075, 0.05);
+    draw('sphere', opts.capTrim || '#ff8fab',  0.08, 0.03, -0.145, 0.10, 0.075, 0.05);
+    draw('sphere', '#ffffff', 0, 0.03, -0.155, 0.05, 0.05, 0.04);
+    popT();
+  }
+
+  // Cute bandage on Pippin's ear/forehead
+  if (opts.bandage) {
+    draw('box', '#fff3e2', 0.14, 0.20, 0.25, 0.18, 0.07, 0.05, 0, 0.3, -0.35);
+  }
+}
+
+function drawHeldItem(kind) {
+  if (!kind) return;
+  pushT(0, 0.88, 0.56);
+  if (kind === 'water') {
+    // Coaster saucer + tapered glass cup + water + ice cube + striped straw!
+    draw('cyl', '#f4d9be', 0, -0.12, 0, 0.30, 0.03, 0.30);
+    draw('cup', '#d8f3ff', 0, 0.01, 0, 0.24, 0.26, 0.24, 0, 0, 0, { spec: 0.75, alpha: 0.86 });
+    draw('cyl', '#4cc9f0', 0, -0.02, 0, 0.19, 0.16, 0.19, 0, 0, 0, { unlit: true, alpha: 0.92 });
+    draw('box', '#ffffff', -0.03, 0.06, 0.02, 0.07, 0.06, 0.07, 0.2, 0.4, 0.1, { spec: 0.8 });
+    draw('cyl', '#ff7c70', 0.05, 0.13, -0.01, 0.026, 0.24, 0.026, 0.12, 0, -0.22);
+  } else if (kind === 'soup') {
+    // Wooden serving tray + deep ceramic honey soup bowl + glazed rim + herb garnish + spoon + steam!
+    draw('box', '#d6a472', 0, -0.11, 0, 0.48, 0.04, 0.38);
+    draw('box', '#c28d59', -0.22, -0.08, 0, 0.04, 0.04, 0.38);
+    draw('box', '#c28d59',  0.22, -0.08, 0, 0.04, 0.04, 0.38);
+    draw('cup', '#fff5e4', 0, -0.01, 0, 0.34, 0.18, 0.34, 0, 0, 0, { spec: 0.65 });
+    draw('torus', '#f7b84b', 0, 0.08, 0, 0.35, 0.18, 0.35);
+    draw('disc', '#ffd166', 0, 0.065, 0, 0.28, 1, 0.28, 0, 0, 0, { unlit: true });
+    draw('sphere', '#68b684', -0.04, 0.08, 0.02, 0.06, 0.025, 0.04, 0, 0, 0, { unlit: true });
+    draw('sphere', '#ff922b',  0.05, 0.08, -0.03, 0.05, 0.03, 0.05, 0, 0, 0, { unlit: true });
+    draw('cyl', '#ffffff', 0.14, 0.13, 0.04, 0.03, 0.22, 0.03, 0.3, 0, -0.55);
+    draw('sphere', '#fffdf8', 0, 0.22 + (state.time * 0.35 % 0.16), 0, 0.08, 0.08, 0.08, 0, 0, 0, { unlit: true, alpha: 0.45 });
+  } else if (kind === 'meds') {
+    // Rimmed white medicine tray + two capped pill bottles + tiny dose cup
+    draw('box', '#ffffff', 0, -0.05, 0, 0.42, 0.04, 0.30, 0, 0, 0, { spec: 0.5 });
+    draw('box', '#dce5ea', 0, -0.02, -0.14, 0.42, 0.04, 0.02);
+    draw('box', '#dce5ea', 0, -0.02,  0.14, 0.42, 0.04, 0.02);
+    // Bottle 1
+    draw('cyl', '#ff7c70', -0.11, 0.06, 0, 0.12, 0.18, 0.12, 0, 0, 0, { spec: 0.55 });
+    draw('cyl', '#ffffff', -0.11, 0.06, 0, 0.126, 0.07, 0.126);
+    draw('cyl', '#ffffff', -0.11, 0.17, 0, 0.10, 0.05, 0.10);
+    // Bottle 2
+    draw('cyl', '#4ec4a8', 0.04, 0.05, -0.02, 0.11, 0.15, 0.11, 0, 0, 0, { spec: 0.55 });
+    draw('cyl', '#ffffff', 0.04, 0.14, -0.02, 0.09, 0.04, 0.09);
+    // Tiny dose cup
+    draw('cup', '#e2f4ff', 0.15, 0.01, 0.06, 0.09, 0.09, 0.09, 0, 0, 0, { alpha: 0.85, spec: 0.6 });
+  } else if (kind === 'towel') {
+    // Plush stacked pastel towels tied with ribbon
+    draw('box', '#dff7f0', 0, -0.04, 0, 0.36, 0.11, 0.28);
+    draw('box', '#ffffff', 0,  0.07, 0, 0.34, 0.10, 0.26);
+    draw('box', '#4ec4a8', 0,  0.02, 0, 0.37, 0.04, 0.07);
+    draw('box', '#4ec4a8', 0,  0.02, 0, 0.07, 0.22, 0.29);
+  } else if (kind === 'sheets') {
+    draw('box', '#fffaf2', 0, -0.02, 0, 0.44, 0.14, 0.32);
+    draw('box', '#cfe8ff', 0,  0.09, 0, 0.40, 0.10, 0.28);
+    draw('box', '#ffd8e8', 0,  0.17, 0, 0.34, 0.06, 0.22);
+  } else if (kind === 'crate') {
+    draw('box', '#e7c496', 0, 0.02, 0, 0.44, 0.30, 0.34);
+    draw('box', '#c99363', 0, 0.18, 0, 0.47, 0.05, 0.37);
+    draw('box', '#ff7c70', 0, 0.02, 0.18, 0.16, 0.05, 0.02, 0, 0, 0, { unlit: true });
+    draw('box', '#ff7c70', 0, 0.02, 0.18, 0.05, 0.16, 0.02, 0, 0, 0, { unlit: true });
+  } else if (kind === 'mop') {
+    pushT(0.20, 0.12, 0, 0.22, 0, -0.18);
+    draw('cyl', '#d6a472', 0, 0.24, 0, 0.055, 1.18, 0.055);
+    draw('cyl', '#94a3b8', 0, -0.30, 0, 0.12, 0.10, 0.12, 0, 0, 0, { spec: 0.7 });
+    draw('sphere', '#fff3c4', 0, -0.40, 0, 0.32, 0.18, 0.32);
+    draw('sphere', '#ffe599', -0.10, -0.42, 0.08, 0.18, 0.14, 0.18);
+    draw('sphere', '#ffe599',  0.10, -0.42, -0.06, 0.18, 0.14, 0.18);
+    popT();
+  } else if (kind === 'chart') {
+    draw('box', '#8e6243', 0, 0.02, 0, 0.30, 0.36, 0.04, -0.35, 0, 0);
+    draw('box', '#ffffff', 0, 0.02, 0.022, 0.24, 0.29, 0.02, -0.35, 0, 0);
+    draw('box', '#cbd5e1', 0, 0.17, 0.04, 0.13, 0.05, 0.04, -0.35, 0, 0, { spec: 0.7 });
+    draw('box', '#4ec4a8', 0, 0.08, 0.036, 0.18, 0.035, 0.015, -0.35, 0, 0, { unlit: true });
+  }
+  popT();
+}
+
+function drawNurse() {
+  const skin = NURSE_SKINS[state.nurseSkin];
+  drawShadow(nurse.x, nurse.z, 0.50, 0.42, 0.22);
+  pushT(nurse.x, nurse.bob, nurse.z, 0, nurse.ry, nurse.slipTimer > 0 ? Math.sin(state.time * 28) * 0.25 : 0);
+
+  const sw = Math.sin(nurse.walkPhase) * (nurse.hasDest || Math.abs(nurse.bob) > 0.004 ? 0.55 : 0.05);
+  // Legs in cozy scrub trousers
+  draw('cyl', skin.pants, -0.15, 0.22, 0, 0.16, 0.34, 0.16, sw * 0.65, 0, 0);
+  draw('cyl', skin.pants,  0.15, 0.22, 0, 0.16, 0.34, 0.16, -sw * 0.65, 0, 0);
+  // Cute rounded clinic sneakers with pastel soles
+  [-0.15, 0.15].forEach(sx => {
+    draw('sphere', '#ffffff', sx, 0.08, 0.06, 0.20, 0.12, 0.25, 0, 0, 0, { spec: 0.25 });
+    draw('box', skin.scrub, sx, 0.035, 0.06, 0.18, 0.035, 0.22);
+  });
+
+  // Tailored V-neck scrub tunic + flared peplum hem
+  draw('cyl', skin.scrub, 0, 0.69, 0, 0.56, 0.60, 0.45);
+  draw('cup', skin.scrub, 0, 0.44, 0, 0.64, 0.22, 0.50, Math.PI, 0, 0);
+  draw('sphere', skin.scrub, 0, 0.93, 0, 0.58, 0.26, 0.46);
+  // Crisp white V-neck collar trim
+  draw('box', '#ffffff', -0.06, 0.94, 0.21, 0.04, 0.17, 0.05, 0, 0, -0.45);
+  draw('box', '#ffffff',  0.06, 0.94, 0.21, 0.04, 0.17, 0.05, 0, 0,  0.45);
+  // Waist sash belt + cute back bow (visible from behind!)
+  draw('cyl', '#ffffff', 0, 0.57, 0, 0.59, 0.075, 0.47);
+  draw('sphere', '#ff8fab', -0.09, 0.57, -0.26, 0.14, 0.11, 0.07);
+  draw('sphere', '#ff8fab',  0.09, 0.57, -0.26, 0.14, 0.11, 0.07);
+  draw('sphere', '#ffffff', 0, 0.57, -0.28, 0.06, 0.06, 0.05);
+  // Pleated front nurse apron + pockets + coral pen + thermometer + heart badge
+  draw('box', '#ffffff', 0, 0.54, 0.24, 0.36, 0.34, 0.05);
+  draw('box', '#e6f4f1', -0.09, 0.47, 0.27, 0.13, 0.12, 0.02);
+  draw('box', '#e6f4f1',  0.09, 0.47, 0.27, 0.13, 0.12, 0.02);
+  draw('cyl', '#ff7c70', -0.10, 0.56, 0.275, 0.028, 0.12, 0.028, 0, 0, 0.1);
+  draw('cyl', '#65b8f0', -0.06, 0.55, 0.275, 0.024, 0.10, 0.024, 0, 0, -0.08);
+  // Chest name/heart badge
+  draw('box', '#ffffff', 0.14, 0.84, 0.24, 0.14, 0.11, 0.03);
+  draw('sphere', '#ff7c70', 0.14, 0.84, 0.26, 0.065, 0.065, 0.03, 0, 0, 0, { unlit: true });
+  // Glossy stethoscope tubing + metallic chest-piece
+  draw('torus', '#475569', 0, 0.99, 0.02, 0.44, 0.24, 0.44, 0.32, 0, 0, { spec: 0.45 });
+  draw('cyl', '#94a3b8', 0, 0.85, 0.245, 0.10, 0.04, 0.10, Math.PI/2, 0, 0, { spec: 0.7 });
+  draw('cyl', '#5ac8ad', 0, 0.85, 0.265, 0.07, 0.025, 0.07, Math.PI/2, 0, 0);
+
+  // Cute puff sleeves with white folded cuffs
+  const holdAngle = nurse.holding ? -1.05 : -sw * 0.55;
+  [-0.37, 0.37].forEach((ax, i) => {
+    pushT(ax, 0.86, 0, nurse.holding ? holdAngle : (i === 0 ? -sw * 0.6 : sw * 0.6), 0, i === 0 ? 0.18 : -0.18);
+    draw('sphere', skin.scrub, 0, -0.02, 0, 0.22, 0.20, 0.22);
+    draw('cyl', skin.scrub, 0, -0.15, 0, 0.145, 0.26, 0.145);
+    draw('cyl', '#ffffff', 0, -0.26, 0, 0.16, 0.055, 0.16);
+    draw('sphere', skin.fur, 0, -0.32, 0, 0.145, 0.145, 0.145);
+    popT();
+  });
+
+  // Tail
+  const tw = Math.sin(state.time * 7) * 0.18;
+  if (skin.species === 'bunny') draw('sphere', '#ffffff', 0, 0.42, -0.30, 0.24, 0.22, 0.22);
+  else draw('sphere', skin.fur, Math.sin(state.time * 8) * 0.08, 0.46, -0.32, 0.16, 0.26, 0.16, 0.8, tw, 0);
+
+  // Head + Nurse Cap
+  pushT(0, 1.28, 0.02, 0, 0, nurse.happyTimer > 0 ? Math.sin(state.time * 14) * 0.12 : 0);
+  drawAnimalHead(skin.species, skin.fur, '#fff4e6', skin.earIn, nurse.blink > 0, {
+    nurseCap: true, capTrim: skin.scrub, earWag: Math.sin(state.time * 4) * 0.06
+  });
+  popT();
+
+  drawHeldItem(nurse.holding);
+  popT();
+}
+
+function drawDoctor() {
+  const d = state.doctor;
+  if (!d) return;
+  const prof = d.profile || DOCTOR_TYPES[0];
+  const bob = Math.abs(Math.sin(d.walkPhase)) * 0.07;
+  drawShadow(d.x, d.z, 0.52, 0.44, 0.22);
+  pushT(d.x, bob, d.z, 0, d.ry, 0);
+  const sw = Math.sin(d.walkPhase) * (d.moving ? 0.5 : 0);
+  // Smart tailored trousers + polished shoes
+  draw('cyl', '#434b57', -0.15, 0.21, 0, 0.155, 0.34, 0.155, sw, 0, 0);
+  draw('cyl', '#434b57',  0.15, 0.21, 0, 0.155, 0.34, 0.155, -sw, 0, 0);
+  draw('sphere', '#2f241f', -0.15, 0.07, 0.06, 0.19, 0.11, 0.25, 0, 0, 0, { spec: 0.45 });
+  draw('sphere', '#2f241f',  0.15, 0.07, 0.06, 0.19, 0.11, 0.25, 0, 0, 0, { spec: 0.45 });
+
+  // Tailored white lab coat with flared skirt + inner dress shirt & tie
+  draw('cyl', '#f8fbff', 0, 0.72, 0, 0.62, 0.68, 0.50);
+  draw('cup', '#f0f6fc', 0, 0.40, 0, 0.70, 0.24, 0.56, Math.PI, 0, 0);
+  // Back coat belt strap (looks sharp from behind!)
+  draw('box', '#dce6f2', 0, 0.56, -0.26, 0.38, 0.07, 0.05);
+  // Inner collared shirt strip + accent stripe
+  draw('box', '#ffffff', 0, 0.75, 0.23, 0.24, 0.56, 0.06);
+  draw('box', prof.stripe, 0, 0.70, 0.255, 0.12, 0.48, 0.03);
+  // Sculpted notched lapels
+  draw('box', '#e6eef8', -0.14, 0.86, 0.25, 0.10, 0.28, 0.04, 0, 0.15, -0.22);
+  draw('box', '#e6eef8',  0.14, 0.86, 0.25, 0.10, 0.28, 0.04, 0, -0.15, 0.22);
+  // Coat buttons
+  [0.50, 0.62].forEach(by => draw('sphere', '#94a3b8', 0.12, by, 0.26, 0.038, 0.038, 0.03));
+  // Cute double-loop bowtie
+  draw('sphere', prof.tie, -0.07, 0.99, 0.28, 0.11, 0.08, 0.06);
+  draw('sphere', prof.tie,  0.07, 0.99, 0.28, 0.11, 0.08, 0.06);
+  draw('sphere', '#ffffff', 0, 0.99, 0.29, 0.048, 0.052, 0.045);
+  // Breast pocket + gold pen + side pockets
+  draw('box', '#e6eef8', 0.17, 0.82, 0.25, 0.13, 0.09, 0.03);
+  draw('cyl', '#f0b840', 0.19, 0.89, 0.26, 0.024, 0.10, 0.024, 0, 0, -0.1);
+  draw('box', '#e6eef8', -0.21, 0.56, 0.23, 0.14, 0.12, 0.03);
+  draw('box', '#e6eef8',  0.21, 0.56, 0.23, 0.14, 0.12, 0.03);
+  // Glossy metallic stethoscope
+  draw('torus', '#334155', 0, 1.02, 0.02, 0.46, 0.24, 0.46, 0.30, 0, 0, { spec: 0.5 });
+  draw('cyl', '#cbd5e1', -0.16, 0.82, 0.255, 0.09, 0.04, 0.09, Math.PI/2, 0, 0, { spec: 0.75 });
+
+  // Coat sleeves with shirt cuff peeking out
+  [-0.40, 0.40].forEach((ax, i) => {
+    const wave = (d.state === 'check' && i === 1) ? -0.9 + Math.sin(state.time * 8) * 0.25 : 0;
+    pushT(ax, 0.89, 0, wave, 0, i === 0 ? 0.22 : -0.22);
+    draw('sphere', '#f8fbff', 0, -0.02, 0, 0.20, 0.20, 0.20);
+    draw('cyl', '#f8fbff', 0, -0.15, 0, 0.155, 0.28, 0.155);
+    draw('cyl', prof.stripe, 0, -0.27, 0, 0.145, 0.05, 0.145);
+    draw('sphere', prof.fur, 0, -0.32, 0, 0.14, 0.14, 0.14);
+    popT();
+  });
+  // Detailed leather clipboard with metallic clip & colored header bar
+  pushT(-0.35, 0.74, 0.30, -0.25, 0.3, 0);
+  draw('box', '#8e6243', 0, 0, 0, 0.24, 0.30, 0.035);
+  draw('box', '#ffffff', 0, 0, 0.022, 0.19, 0.24, 0.02);
+  draw('box', '#cbd5e1', 0, 0.13, 0.034, 0.11, 0.04, 0.03, 0, 0, 0, { spec: 0.7 });
+  draw('box', prof.stripe, 0, 0.06, 0.034, 0.14, 0.03, 0.01, 0, 0, 0, { unlit: true });
+  popT();
+
+  // Doctor Head
+  pushT(0, 1.32, 0.03);
+  drawAnimalHead(prof.species, prof.fur, prof.muzzle, prof.earIn, false, { glasses: true });
+  popT();
+  popT();
+}
+
+function drawVisitors() {
+  state.visitors.forEach(v => {
+    const bob = Math.abs(Math.sin(v.walkPhase)) * 0.07;
+    drawShadow(v.x, v.z, 0.45, 0.39, 0.20);
+    pushT(v.x, bob, v.z, 0, v.ry, 0);
+    const sw = Math.sin(v.walkPhase) * (v.moving ? 0.5 : 0);
+    draw('cyl', '#6c5a52', -0.13, 0.19, 0, 0.14, 0.30, 0.14, sw, 0, 0);
+    draw('cyl', '#6c5a52',  0.13, 0.19, 0, 0.14, 0.30, 0.14, -sw, 0, 0);
+    draw('sphere', '#fff8f0', -0.13, 0.06, 0.05, 0.17, 0.10, 0.22);
+    draw('sphere', '#fff8f0',  0.13, 0.06, 0.05, 0.17, 0.10, 0.22);
+    // Cozy sweater/coat with rounded collar & buttons
+    draw('cyl', v.coat, 0, 0.64, 0, 0.52, 0.56, 0.42);
+    draw('sphere', v.coat, 0, 0.87, 0, 0.52, 0.22, 0.42);
+    draw('torus', '#fffaf2', 0, 0.90, 0.02, 0.34, 0.14, 0.34, 0.25, 0, 0);
+    draw('sphere', '#ffffff', 0, 0.66, 0.22, 0.045, 0.045, 0.03);
+    draw('sphere', '#ffffff', 0, 0.54, 0.22, 0.045, 0.045, 0.03);
+    // Detailed Gifts!
+    if (v.gift === 'flowers') {
+      draw('cone', '#ffe5ec', 0.27, 0.78, 0.30, 0.20, 0.30, 0.20, Math.PI, 0, 0.12);
+      draw('sphere', '#ff8fab', 0.23, 0.94, 0.30, 0.14, 0.13, 0.14);
+      draw('sphere', '#ffd166', 0.31, 0.96, 0.32, 0.13, 0.12, 0.13);
+      draw('sphere', '#c77dff', 0.27, 0.98, 0.26, 0.13, 0.12, 0.13);
+    } else if (v.gift === 'balloon') {
+      const bw = Math.sin(state.time * 3 + (v.x * 0.5)) * 0.07;
+      draw('cyl', '#9e8a80', 0.32, 1.15, 0.12, 0.02, 0.78, 0.02);
+      draw('sphere', '#ff6b6b', 0.32 + bw, 1.60, 0.12, 0.36, 0.42, 0.36, 0, 0, 0, { spec: 0.65 });
+      draw('sphere', '#ffd4d4', 0.24 + bw, 1.70, 0.24, 0.08, 0.11, 0.06, 0, 0, 0, { unlit: true });
+      draw('cone', '#e05348', 0.32 + bw, 1.38, 0.12, 0.08, 0.08, 0.08);
+    } else {
+      draw('cup', '#d4a373', 0.24, 0.72, 0.30, 0.32, 0.20, 0.28);
+      draw('torus', '#b07d4b', 0.24, 0.86, 0.30, 0.26, 0.22, 0.26, 0, 0, Math.PI/2);
+      draw('sphere', '#ff7c70', 0.18, 0.83, 0.30, 0.12, 0.12, 0.12);
+      draw('sphere', '#ffe066', 0.30, 0.83, 0.30, 0.12, 0.12, 0.12);
+      draw('sphere', '#74c69d', 0.24, 0.86, 0.24, 0.11, 0.11, 0.11);
+    }
+    pushT(0, 1.18, 0.02);
+    drawAnimalHead(v.species, v.fur, '#fff4e6', '#ffc2d1', false);
+    popT();
+    popT();
+  });
+}
+
+function drawBedAndPatient(p) {
+  const shake = p.emergency ? Math.sin(state.time * 32) * 0.04 : 0;
+  const hover = state.hoverTarget && state.hoverTarget.type === 'bed' && state.hoverTarget.id === p.id;
+  const selected = state.selectedBed === p.id;
+
+  // Bed shadow
+  drawShadow(p.x, p.z, 1.18, 1.65, 0.18);
+  if (selected || hover) {
+    draw('disc', selected ? '#4ec4a8' : '#ffe082', p.x, 0.022, p.z, 2.75, 1, 3.45, 0, 0, 0, { unlit: true, alpha: selected ? 0.34 : 0.26 });
+  }
+
+  pushT(p.x + shake, 0, p.z);
+
+  // Wooden pastel frame legs
+  [[-0.86,-1.28],[0.86,-1.28],[-0.86,1.28],[0.86,1.28]].forEach(([lx,lz]) => {
+    draw('cyl', '#d6b08c', lx, 0.26, lz, 0.14, 0.52, 0.14);
+  });
+  // Mattress base platform
+  draw('box', '#f5ebe0', 0, 0.50, 0, 1.90, 0.16, 2.75);
+  // Headboard (rounded cozy wood)
+  draw('box', '#e2b992', 0, 0.98, -1.36, 1.96, 0.98, 0.14);
+  draw('cyl', '#e2b992', 0, 1.44, -1.36, 0.14, 1.96, 0.14, 0, 0, Math.PI/2);
+  // Footboard
+  draw('box', '#e2b992', 0, 0.68, 1.36, 1.94, 0.44, 0.12);
+  // Soft rails (raised when fall risk resolved)
+  [-0.96, 0.96].forEach(rx => {
+    draw('cyl', '#ffffff', rx, 0.88, 0.05, 0.06, 1.45, 0.06, Math.PI/2, 0, 0);
+    draw('cyl', '#dce5ea', rx, 0.72, -0.58, 0.05, 0.32, 0.05);
+    draw('cyl', '#dce5ea', rx, 0.72,  0.68, 0.05, 0.32, 0.05);
+  });
+
+  // Mattress sheet
+  draw('box', p.dirtySheets ? '#e3d6c4' : '#ffffff', 0, 0.66, 0, 1.82, 0.24, 2.62);
+
+  // Smoothly animate bed posture!
+  const targetRoll = p.pos === 'left' ? 0.72 : p.pos === 'right' ? -0.72 : 0;
+  const targetSit = p.pos === 'sit' ? 1 : 0;
+  p.posAnimRoll += (targetRoll - p.posAnimRoll) * 0.12;
+  p.posAnimSit += (targetSit - p.posAnimSit) * 0.12;
+
+  // Backrest tilts up when sitting!
+  pushT(0, 0.78, -0.2, p.posAnimSit * 0.62, 0, 0);
+  draw('box', '#fffaf5', 0, 0.04, -0.45, 1.72, 0.12, 1.15);
+  // Fluffy Pillow
+  draw('sphere', '#fff8f0', 0, 0.18, -0.78, 1.18, 0.28, 0.62);
+  // Support wedge pillow when turned on side!
+  if (Math.abs(p.posAnimRoll) > 0.2) {
+    draw('sphere', '#ffe5ec', p.posAnimRoll > 0 ? -0.46 : 0.46, 0.18, -0.15, 0.36, 0.26, 0.75);
+  }
+
+  // Cute Animal Patient snugly tucked completely UNDER the bedsheet!
+  const breath = Math.sin(state.time * (p.emergency ? 6.5 : 2.3) + p.id) * 0.020;
+  const hop = p.emergency === 'fall' ? Math.abs(Math.sin(state.time * 6)) * 0.32 : 0;
+  const qCol = p.dirtySheets ? '#c7bba7' : p.blanket;
+
+  // When sitting upright, reveal cute cozy pajama shoulders peeking cleanly above the blanket cuff
+  if (p.posAnimSit > 0.15) {
+    pushT(0, 0.18 + hop, -0.22, 0, 0, p.posAnimRoll * 0.6);
+    draw('sphere', p.blanket, 0, 0.10, -0.18, 0.62, 0.34, 0.44);
+    draw('sphere', '#ffffff', 0, 0.22, -0.32, 0.34, 0.14, 0.26);
+    popT();
+  }
+
+  // Cute Head resting cozily on the fluffy pillow + tiny paws resting ON top of the white cuff
+  pushT(0, 0.24 + hop, -0.12, 0, 0, p.posAnimRoll * 0.8);
+  // Head
+  pushT(0, 0.34, -0.58, -0.25 + (p.posAnimSit * -0.4), p.posAnimRoll * -0.25, 0);
+  drawAnimalHead(p.species, p.fur, p.muzzle, '#ffc2d1', p.blink > 0, {
+    fever: p.emergency === 'fever',
+    eyesClosed: p.quietSleep || (p.mood > 65 && !p.emergency && !p.need && (Math.sin(state.time * 0.4 + p.id) > 0.72)),
+    floppy: p.species === 'bunny',
+    bandage: p.id === 1,
+    earWag: p.happyTimer > 0 ? Math.sin(state.time * 12) * 0.14 : 0,
+  });
+  popT();
+  popT(); // end patient roll
+  popT(); // end backrest tilt so blanket stays completely flat on mattress
+
+  // Quilted Pastel Blanket (completely covers the patient's body — ZERO fur peeking through!)
+  draw('box', qCol, 0, 0.94 + breath, 0.46 + p.posAnimSit * 0.14, 1.86, 0.38, 1.68 - p.posAnimSit * 0.18);
+  // Soft cozy blanket-colored mound showing where the sleeping animal is tucked underneath!
+  const moundX = p.posAnimRoll * -0.16;
+  draw('sphere', qCol, moundX, 1.11 + breath, 0.28 + p.posAnimSit * 0.12, 0.96, 0.28 + breath, 1.12 - p.posAnimSit * 0.18, 0, 0, p.posAnimRoll * 0.35);
+  // Folded crisp white blanket cuff sealing the top edge cleanly
+  draw('cyl', '#ffffff', 0, 1.07 + breath, -0.36 + p.posAnimSit * 0.22, 0.28, 1.86, 0.28, 0, 0, Math.PI/2);
+  // Cute tiny paws resting warmly right ON the front of the white cuff!
+  const pawY = 1.18 + breath + hop * 0.4;
+  const pawZ = -0.36 + p.posAnimSit * 0.22;
+  draw('sphere', p.fur, -0.30 + moundX * 0.5, pawY, pawZ, 0.20, 0.15, 0.20);
+  draw('sphere', p.fur,  0.30 + moundX * 0.5, pawY, pawZ, 0.20, 0.15, 0.20);
+  if (p.species === 'bunny') {
+    draw('cyl', '#eaf4ff', 0.31 + moundX * 0.5, pawY + 0.01, pawZ + 0.04, 0.17, 0.19, 0.17, Math.PI/2, 0, 0);
+  }
+
+  // Quilted pastel stripe accent across foot of bed
+  draw('box', '#ffffff', 0, 1.135 + breath, 0.96, 1.85, 0.025, 0.14);
+  // Cute tiny plush slippers tucked neatly beside each bed
+  draw('sphere', p.blanket, -0.58, 0.06, 1.62, 0.20, 0.11, 0.30);
+  draw('sphere', p.blanket, -0.32, 0.06, 1.65, 0.20, 0.11, 0.30);
+
+  // Bedside Table (right of bed) — rounded drawer pulls & cup
+  pushT(1.16, 0, -0.95);
+  draw('box', '#fff3e2', 0, 0.42, 0, 0.58, 0.82, 0.56);
+  draw('box', '#e2b992', 0, 0.85, 0, 0.62, 0.06, 0.60);
+  draw('box', '#e6ccb2', 0, 0.62, 0.29, 0.44, 0.18, 0.04);
+  draw('box', '#e6ccb2', 0, 0.36, 0.29, 0.44, 0.20, 0.04);
+  draw('sphere', '#f0b840', 0, 0.62, 0.32, 0.065, 0.065, 0.05, 0, 0, 0, { spec: 0.6 });
+  draw('sphere', '#f0b840', 0, 0.36, 0.32, 0.065, 0.065, 0.05, 0, 0, 0, { spec: 0.6 });
+  // Vital monitor on table with top handle & live animated ECG dots!
+  draw('box', '#3c4d5e', 0, 1.07, -0.02, 0.48, 0.38, 0.19);
+  draw('box', '#64748b', 0, 1.29, -0.02, 0.26, 0.05, 0.07);
+  const monCol = p.emergency ? (Math.sin(state.time*12)>0 ? '#ff595e' : '#ff99a0') : '#56f0c6';
+  draw('box', '#12222b', 0, 1.07, 0.08, 0.40, 0.30, 0.02, 0, 0, 0, { unlit: true });
+  const pw = 0.06 + (Math.sin(state.time * (p.emergency ? 14 : 5) + p.id) * 0.5 + 0.5) * 0.22;
+  draw('box', monCol, 0, 1.07, 0.095, 0.30, pw * 0.45, 0.015, 0, 0, 0, { unlit: true });
+  draw('sphere', monCol, 0.14, 1.17, 0.095, 0.042, 0.042, 0.02, 0, 0, 0, { unlit: true });
+  popT();
+
+  // IV Stand (left of bed) — 4-prong caster base, dual hooks, fluid level & drip chamber!
+  pushT(-1.12, 0, -0.95);
+  draw('cyl', '#94a3b8', 0, 0.07, 0, 0.14, 0.10, 0.14);
+  [0, Math.PI/2, Math.PI, Math.PI*1.5].forEach(ang => {
+    pushT(0, 0.06, 0, 0, ang, 0);
+    draw('box', '#cbd5e1', 0.16, 0, 0, 0.32, 0.045, 0.045);
+    draw('cyl', '#435362', 0.30, -0.02, 0, 0.07, 0.05, 0.07, Math.PI/2, 0, 0);
+    popT();
+  });
+  draw('cyl', '#cbd5e1', 0, 1.08, 0, 0.048, 2.08, 0.048, 0, 0, 0, { spec: 0.65 });
+  draw('box', '#cbd5e1', 0.08, 2.08, 0, 0.38, 0.04, 0.04);
+  draw('cyl', '#94a3b8', 0.24, 2.00, 0, 0.02, 0.14, 0.02);
+  // IV fluid bag with level band + drip chamber
+  const ivCol = p.emergency === 'iv' ? (Math.sin(state.time*10)>0 ? '#ff7c70' : '#ffbe3d') : '#a5e7ff';
+  draw('sphere', '#e2f4ff', 0.24, 1.78, 0, 0.20, 0.36, 0.12, 0, 0, 0, { spec: 0.6, alpha: 0.62 });
+  draw('sphere', ivCol, 0.24, 1.74, 0, 0.16, 0.24, 0.09, 0, 0, 0, { spec: 0.5, alpha: 0.90, emissive: p.emergency === 'iv' ? '#ff922b' : null, emissiveStr: 0.45 });
+  draw('cyl', '#ffffff', 0.24, 1.50, 0, 0.05, 0.11, 0.05, 0, 0, 0, { alpha: 0.85 });
+  draw('cyl', '#e2e8f0', 0.24, 1.18, 0, 0.015, 0.56, 0.015, 0, 0, 0);
+  popT();
+
+  // Cute Privacy Curtain Rod & pastel drape beside headboard
+  draw('box', '#e6ccb2', 1.48, 2.25, -1.0, 0.05, 0.05, 1.35);
+  draw('box', p.blanket, 1.48, 1.55, -1.52, 0.08, 1.35, 0.34);
+
+  popT(); // end bed group
+}
+
+function drawClinicWorld() {
+  // Subtle warm garden backdrop outside glass lobby door
+  draw('plane', '#c7ebd2', 0, -0.06, 9.0, 32, 1, 9, 0, 0, 0, { unlit: true });
+
+  // Main warm cozy terrazzo/wood floor
+  draw('box', '#f5e2c6', 0, -0.1, 0, 17.6, 0.2, 12.6);
+  // Subtle alternating floor tiles for rich visual scale
+  for (let gx = -7; gx <= 7; gx += 2) {
+    for (let gz = -5; gz <= 5; gz += 2) {
+      if ((gx + gz) % 4 === 0) {
+        draw('plane', '#ebd2b0', gx, 0.004, gz, 1.98, 1, 1.98);
+      }
+    }
+  }
+  // Soft mint hallway carpet runner & station rug
+  draw('plane', '#bee9dd', 0, 0.009, -0.65, 13.8, 1, 1.75);
+  draw('plane', '#cbe8fa', 0, 0.010, 1.85, 4.6, 1, 2.65);
+
+  const lv = curLevel();
+  // Back Wall (themed by level!)
+  draw('box', lv.wall, 0, 2.1, -6.2, 17.6, 4.2, 0.32);
+  draw('box', '#f5ebe0', 0, 0.68, -6.02, 17.6, 1.36, 0.08);
+  draw('box', '#d6b08c', 0, 1.38, -5.98, 17.6, 0.12, 0.12);
+
+  // Side Walls (left cozy wall, right low cutaway wall for easy sightlines!)
+  draw('box', lv.wall, -8.7, 2.0, 0, 0.32, 4.0, 12.6);
+  draw('box', '#f5ebe0', -8.52, 0.68, 0, 0.08, 1.36, 12.6);
+  draw('box', lv.wall,  8.7, 1.0, 0, 0.32, 2.0, 12.6);
+  draw('box', '#d6b08c',  8.66, 2.04, 0, 0.38, 0.10, 12.6);
+
+  // 3 Big Windows on back wall with moving clouds (or twinkling moon & stars on Night Watch!)
+  [-4.4, 0.0, 4.4].forEach((wx, wi) => {
+    draw('box', lv.win, wx, 2.65, -6.01, 2.8, 1.7, 0.06, 0, 0, 0, { unlit: true });
+    if (lv.night) {
+      if (wi === 1) draw('sphere', '#fff3b0', wx + 0.55, 3.0, -5.96, 0.44, 0.44, 0.06, 0, 0, 0, { unlit: true });
+      draw('sphere', '#fffde7', wx - 0.72 + wi*0.1, 3.12, -5.96, 0.09, 0.09, 0.04, 0, 0, 0, { unlit: true });
+      draw('sphere', '#fffde7', wx + 0.25 - wi*0.15, 2.55, -5.96, 0.07, 0.07, 0.04, 0, 0, 0, { unlit: true });
+    } else {
+      const cx = ((state.time * 0.18 + wi * 1.1) % 2.2) - 1.1;
+      draw('sphere', '#ffffff', wx + cx * 0.65, 2.85, -5.96, 0.72, 0.30, 0.06, 0, 0, 0, { unlit: true });
+      draw('sphere', '#ffffff', wx + cx * 0.65 + 0.25, 2.95, -5.96, 0.45, 0.26, 0.06, 0, 0, 0, { unlit: true });
+    }
+    // Window frame & mullions
+    draw('box', '#ffffff', wx, 2.65, -5.95, 0.10, 1.76, 0.10);
+    draw('box', '#ffffff', wx, 2.65, -5.95, 2.86, 0.10, 0.10);
+    draw('box', '#e2b992', wx, 1.78, -5.90, 3.05, 0.14, 0.26);
+    // Warm sunbeam/moonlight strip on floor!
+    draw('plane', lv.beamCol, wx, 0.012, -4.3, 2.4, 1, 3.6, 0, 0, 0, { unlit: true, alpha: state.lampOut ? 0.05 : lv.beamAlpha });
+  });
+
+  // Cute Wall Clock & Clinic Cross Sign
+  draw('cyl', '#ffffff', -2.2, 3.18, -5.98, 0.78, 0.08, 0.78, Math.PI/2, 0, 0);
+  draw('torus', '#ff8fab', -2.2, 3.18, -5.96, 0.90, 0.90, 0.90, Math.PI/2, 0, 0);
+  draw('box', '#433229', -2.2, 3.24, -5.92, 0.04, 0.22, 0.02, 0, 0, -state.shiftTime * 0.04);
+  draw('box', '#433229', -2.2, 3.18, -5.92, 0.18, 0.04, 0.02, 0, 0, 0.6);
+
+  // Cute Clinic Cross emblem between windows
+  draw('sphere', '#fffaf2', 2.2, 3.18, -5.98, 0.85, 0.85, 0.12);
+  draw('box', '#ff7c70', 2.2, 3.18, -5.90, 0.42, 0.15, 0.05, 0, 0, 0, { unlit: true });
+  draw('box', '#ff7c70', 2.2, 3.18, -5.90, 0.15, 0.42, 0.05, 0, 0, 0, { unlit: true });
+
+  // Baseboard molding trim along walls
+  draw('box', '#e2b992', 0, 0.09, -5.98, 17.6, 0.18, 0.10);
+  draw('box', '#e2b992', -8.50, 0.09, 0, 0.10, 0.18, 12.6);
+
+  // Cozy Pastel Pennant Bunting Garland across upper wall!
+  const buntCols = ['#ff99ac', '#ffd166', '#4ec4a8', '#80d8ff', '#e2b6ff'];
+  for (let bi = -7; bi <= 7; bi++) {
+    const bx = bi * 0.92;
+    const by = 3.86 + Math.sin(bi * 0.45) * 0.08 - (bi % 2 === 0 ? 0.06 : 0.0);
+    draw('cone', buntCols[Math.abs(bi) % buntCols.length], bx, by, -5.92, 0.36, 0.28, 0.08, Math.PI, 0, 0);
+  }
+  draw('box', '#c99363', 0, 3.98, -5.93, 14.2, 0.035, 0.035);
+
+  // Warm Wall Sconce Lamps (glow extra cozy on Night Watch!)
+  [-6.8, 6.8].forEach(lx => {
+    draw('box', '#d6a472', lx, 2.45, -5.96, 0.22, 0.32, 0.08);
+    draw('sphere', state.lampOut ? '#94a3b8' : '#ffe599', lx, 2.52, -5.84, 0.26, 0.26, 0.24, 0, 0, 0, { unlit: !state.lampOut, emissive: lv.night && !state.lampOut ? '#ffd166' : null, emissiveStr: 0.7 });
+  });
+
+  // Cute Framed Paw-Print Art on left wall
+  pushT(-8.48, 2.52, -2.0, 0, Math.PI/2, 0);
+  draw('box', '#d6a472', 0, 0, 0, 1.55, 1.15, 0.07);
+  draw('box', '#fffaf2', 0, 0, 0.04, 1.35, 0.95, 0.03);
+  draw('sphere', '#ff99ac', 0, -0.09, 0.06, 0.34, 0.28, 0.04, 0, 0, 0, { unlit: true });
+  [[-0.20, 0.14],[-0.07, 0.23],[0.07, 0.23],[0.20, 0.14]].forEach(([px,py]) =>
+    draw('sphere', '#ff99ac', px, py, 0.06, 0.14, 0.15, 0.04, 0, 0, 0, { unlit: true }));
+  popT();
+
+  // Layered Potted Plants with tiny pink blossoms
+  [[-7.8, -5.3], [7.8, -5.3], [7.8, 5.2], [-7.8, 5.2]].forEach(([px, pz]) => {
+    drawShadow(px, pz, 0.50, 0.50, 0.16);
+    draw('cup', '#e09f7d', px, 0.32, pz, 0.70, 0.64, 0.70);
+    draw('torus', '#c97e59', px, 0.62, pz, 0.66, 0.16, 0.66);
+    draw('disc', '#6b4c3b', px, 0.60, pz, 0.58, 1, 0.58);
+    draw('sphere', '#58a875', px, 0.90, pz, 0.78, 0.70, 0.78);
+    draw('sphere', '#7ac794', px + 0.18, 1.15, pz + 0.10, 0.50, 0.44, 0.50);
+    draw('sphere', '#98daa8', px - 0.16, 1.08, pz - 0.08, 0.42, 0.38, 0.42);
+    draw('sphere', '#ff99ac', px + 0.26, 1.24, pz + 0.18, 0.12, 0.10, 0.12, 0, 0, 0, { unlit: true });
+    draw('sphere', '#ffd166', px - 0.22, 1.18, pz + 0.12, 0.11, 0.09, 0.11, 0, 0, 0, { unlit: true });
+  });
+
+  // === Central Nurse Station Desk (fluted panels, nameplate, monitor, keyboard, lamp, tissues, succulent & pedal bin!) ===
+  drawShadow(0, 1.65, 1.88, 0.80, 0.20);
+  draw('box', '#fff6e8', 0, 0.56, 1.65, 3.28, 1.12, 1.05);
+  // Rounded side trim pillars
+  draw('cyl', '#f2dfc8', -1.62, 0.56, 1.65, 0.24, 1.12, 1.08);
+  draw('cyl', '#f2dfc8',  1.62, 0.56, 1.65, 0.24, 1.12, 1.08);
+  draw('box', '#e2b992', 0, 1.15, 1.65, 3.50, 0.12, 1.24);
+  draw('box', '#4ec4a8', 0, 0.54, 2.19, 2.66, 0.58, 0.05);
+  // Subtle wood vertical slat accents
+  for (let si = -3; si <= 3; si++) draw('box', '#3da990', si * 0.36, 0.54, 2.22, 0.04, 0.52, 0.03);
+  // Cute brass nameplate
+  draw('box', '#fffaf2', 0, 0.90, 2.20, 0.82, 0.18, 0.04);
+  draw('box', '#ff7c70', -0.28, 0.90, 2.23, 0.11, 0.035, 0.015, 0, 0, 0, { unlit: true });
+  draw('box', '#ff7c70', -0.28, 0.90, 2.23, 0.035, 0.11, 0.015, 0, 0, 0, { unlit: true });
+  draw('box', '#4ec4a8', 0.10, 0.90, 2.23, 0.42, 0.04, 0.015, 0, 0, 0, { unlit: true });
+  // Computer monitor + keyboard + mouse
+  draw('box', '#3c4d5e', -0.78, 1.54, 1.55, 0.78, 0.54, 0.08);
+  draw('box', '#a5e7ff', -0.78, 1.54, 1.60, 0.68, 0.44, 0.02, 0, 0, 0, { unlit: true });
+  draw('box', '#4ec4a8', -0.92, 1.50, 1.615, 0.18, 0.18, 0.01, 0, 0, 0, { unlit: true });
+  draw('box', '#ff99ac', -0.64, 1.58, 1.615, 0.22, 0.08, 0.01, 0, 0, 0, { unlit: true });
+  draw('cyl', '#94a3b8', -0.78, 1.26, 1.55, 0.12, 0.18, 0.12);
+  draw('box', '#e2e8f0', -0.78, 1.23, 1.92, 0.58, 0.035, 0.22);
+  draw('sphere', '#ffffff', -0.36, 1.24, 1.92, 0.09, 0.05, 0.13);
+  // Tissue box + cute desk succulent
+  draw('box', '#ffd8e8', 0.78, 1.29, 1.92, 0.28, 0.14, 0.18);
+  draw('sphere', '#ffffff', 0.78, 1.38, 1.92, 0.10, 0.09, 0.06);
+  draw('cup', '#ffffff', -1.32, 1.28, 1.85, 0.20, 0.16, 0.20);
+  draw('sphere', '#68b684', -1.32, 1.39, 1.85, 0.20, 0.16, 0.20);
+  // Warm articulated desk lamp
+  draw('cyl', '#f7b84b', 1.15, 1.24, 1.52, 0.26, 0.08, 0.26);
+  draw('cyl', '#d6b08c', 1.15, 1.48, 1.52, 0.055, 0.44, 0.055);
+  draw('cone', state.lampOut ? '#94a3b8' : '#ffe599', 1.15, 1.69, 1.52, 0.36, 0.26, 0.36, 0, 0, 0, { unlit: !state.lampOut, emissive: lv.night && !state.lampOut ? '#ffd166' : null, emissiveStr: 0.75 });
+  // Stack of Charts (grows with chartQueue!)
+  for (let i = 0; i < Math.min(4, state.chartQueue); i++) {
+    draw('box', '#8e6243', 0.18 + i*0.03, 1.24 + i*0.055, 1.80, 0.46, 0.04, 0.36, 0, i*0.18, 0);
+    draw('box', '#ffffff', 0.18 + i*0.03, 1.255 + i*0.055, 1.80, 0.40, 0.025, 0.30, 0, i*0.18, 0);
+    draw('box', '#ff8fab', 0.18 + i*0.03, 1.268 + i*0.055, 1.93, 0.20, 0.025, 0.05);
+  }
+  // Cute Mint Pedal Trash Bin tucked neatly beside the Nurse Desk!
+  pushT(1.98, 0, 1.62);
+  drawShadow(0, 0, 0.28, 0.28, 0.16);
+  draw('cup', '#67d1b6', 0, 0.28, 0, 0.44, 0.54, 0.44);
+  draw('torus', '#46ab92', 0, 0.54, 0, 0.42, 0.14, 0.42);
+  draw('sphere', '#ffffff', 0, 0.57, 0, 0.44, 0.18, 0.44, 0, 0, 0, { spec: 0.45 });
+  draw('box', '#435362', 0, 0.06, 0.22, 0.16, 0.04, 0.10);
+  draw('cyl', '#ffffff', 0, 0.30, 0.21, 0.12, 0.04, 0.12, Math.PI/2, 0, 0);
+  popT();
+
+  // === Left Pantry / Tea & Soup Counter (backsplash, shelf, mugs, ceramic soup pot, serving bowl & water dispenser!) ===
+  drawShadow(-6.9, 1.65, 0.88, 1.68, 0.18);
+  draw('box', '#fff6e8', -6.95, 0.52, 1.65, 1.15, 1.04, 2.95);
+  draw('box', '#e2b992', -6.95, 1.08, 1.65, 1.26, 0.12, 3.06);
+  // Tiled mint backsplash + wooden floating shelf on wall behind Pantry
+  draw('box', '#d6f0e8', -8.48, 1.48, 1.65, 0.08, 0.72, 2.85);
+  draw('box', '#d6a472', -8.12, 1.98, 1.65, 0.58, 0.08, 2.55);
+  // Cute tea jars & pastel mugs on shelf
+  draw('cyl', '#ff99ac', -8.10, 2.18, 1.0, 0.22, 0.30, 0.22);
+  draw('cyl', '#ffffff', -8.10, 2.34, 1.0, 0.18, 0.06, 0.18);
+  draw('cyl', '#ffd166', -8.10, 2.16, 1.6, 0.22, 0.26, 0.22);
+  draw('cyl', '#ffffff', -8.10, 2.30, 1.6, 0.18, 0.06, 0.18);
+  draw('cup', '#80d8ff', -8.10, 2.13, 2.25, 0.18, 0.20, 0.18);
+  // Detailed Water Dispenser (drip tray, spouts, stacked cups)
+  draw('box', '#ffffff', -6.92, 1.42, 0.92, 0.58, 0.58, 0.58, 0, 0, 0, { spec: 0.4 });
+  draw('box', '#cbd5e1', -6.62, 1.22, 0.92, 0.12, 0.06, 0.38);
+  draw('box', '#4cc9f0', -6.62, 1.42, 0.82, 0.08, 0.09, 0.08);
+  draw('box', '#ff7c70', -6.62, 1.42, 1.02, 0.08, 0.09, 0.08);
+  draw('cyl', '#7bd3ff', -6.92, 1.90, 0.92, 0.44, 0.50, 0.44, 0, 0, 0, { alpha: 0.85, spec: 0.65 });
+  draw('cyl', '#e2f4ff', -6.82, 1.28, 0.42, 0.16, 0.28, 0.16);
+  // Detailed Ceramic Soup Pot + Side Handles + Ladle + Wooden Serving Bowl + Steam!
+  draw('cup', '#f7b84b', -6.96, 1.33, 2.12, 0.66, 0.40, 0.66, 0, 0, 0, { spec: 0.5 });
+  draw('torus', '#d18d22', -6.96, 1.52, 2.12, 0.66, 0.14, 0.66);
+  draw('torus', '#d18d22', -6.96, 1.36, 1.78, 0.14, 0.14, 0.14, Math.PI/2, 0, 0);
+  draw('torus', '#d18d22', -6.96, 1.36, 2.46, 0.14, 0.14, 0.14, Math.PI/2, 0, 0);
+  draw('disc', '#ffe082', -6.96, 1.50, 2.12, 0.54, 1, 0.54, 0, 0, 0, { unlit: true });
+  draw('cyl', '#e2e8f0', -6.82, 1.62, 2.20, 0.035, 0.36, 0.035, 0.35, 0, -0.3);
+  // Ceramic serving bowl ready on wooden tray beside pot!
+  draw('box', '#c99363', -6.68, 1.16, 2.74, 0.44, 0.04, 0.44);
+  draw('cup', '#fff5e4', -6.68, 1.26, 2.74, 0.36, 0.18, 0.36, 0, 0, 0, { spec: 0.6 });
+  draw('torus', '#4ec4a8', -6.68, 1.35, 2.74, 0.36, 0.14, 0.36);
+  draw('disc', '#ffd166', -6.68, 1.33, 2.74, 0.28, 1, 0.28, 0, 0, 0, { unlit: true });
+  // Animated rising soup steam
+  draw('sphere', '#ffffff', -6.96, 1.66 + (state.time * 0.28 % 0.30), 2.12, 0.14, 0.12, 0.14, 0, 0, 0, { unlit: true, alpha: 0.45 });
+  draw('sphere', '#ffffff', -6.84, 1.74 + ((state.time * 0.28 + 0.15) % 0.30), 2.04, 0.10, 0.09, 0.10, 0, 0, 0, { unlit: true, alpha: 0.38 });
+
+  // === Left Medicine Cart (3 drawers, handles, cross emblem, bottles + yellow sharps bin!) ===
+  drawShadow(-6.6, 4.15, 0.88, 0.78, 0.18);
+  draw('box', '#ff7c70', -6.6, 0.60, 4.15, 1.14, 0.96, 0.86);
+  [0.32, 0.58, 0.84].forEach(dy => {
+    draw('box', '#ff9e94', -6.01, dy, 4.15, 0.04, 0.20, 0.70);
+    draw('box', '#ffffff', -5.97, dy, 4.15, 0.04, 0.04, 0.26);
+  });
+  draw('box', '#ffffff', -6.6, 1.12, 4.15, 1.24, 0.12, 0.94);
+  draw('box', '#dce5ea', -6.6, 1.20, 3.70, 1.24, 0.06, 0.04);
+  draw('box', '#dce5ea', -6.6, 1.20, 4.60, 1.24, 0.06, 0.04);
+  // Push handle bar
+  draw('cyl', '#94a3b8', -7.24, 1.18, 3.85, 0.05, 0.18, 0.05);
+  draw('cyl', '#94a3b8', -7.24, 1.18, 4.45, 0.05, 0.18, 0.05);
+  draw('cyl', '#94a3b8', -7.24, 1.26, 4.15, 0.05, 0.66, 0.05, Math.PI/2, 0, 0);
+  [-0.45,0.45].forEach(ox => [-0.32,0.32].forEach(oz =>
+    draw('cyl', '#3c4d5e', -6.6+ox, 0.10, 4.15+oz, 0.18, 0.18, 0.18, Math.PI/2, 0, 0)));
+  // Capped detailed medicine bottles (visual stock count!)
+  for (let i = 0; i < Math.min(5, state.medStock); i++) {
+    const bx = -6.98 + i * 0.19;
+    draw('cyl', i%2===0 ? '#4ec4a8' : '#ffd166', bx, 1.31, 4.12, 0.13, 0.28, 0.13, 0, 0, 0, { spec: 0.55 });
+    draw('cyl', '#ffffff', bx, 1.31, 4.12, 0.136, 0.10, 0.136);
+    draw('cyl', '#ffffff', bx, 1.47, 4.12, 0.10, 0.06, 0.10);
+  }
+  // Yellow Biohazard / Sharps Bin beside Med Cart
+  drawShadow(-6.6, 5.05, 0.24, 0.24, 0.14);
+  draw('cup', '#ffd166', -6.6, 0.24, 5.05, 0.36, 0.46, 0.36);
+  draw('box', '#ff6b6b', -6.6, 0.48, 5.05, 0.38, 0.07, 0.38);
+  draw('box', '#433229', -6.6, 0.24, 5.22, 0.16, 0.09, 0.02);
+
+  // === Right Linen Cabinet & Always-Visible Woven Laundry Basket ===
+  drawShadow(6.9, 1.55, 0.88, 1.12, 0.18);
+  draw('box', '#fff6e8', 6.95, 0.72, 1.55, 1.16, 1.44, 1.84);
+  draw('box', '#e2b992', 6.95, 1.48, 1.55, 1.26, 0.12, 1.94);
+  draw('box', '#e2b992', 6.38, 0.56, 1.55, 0.08, 0.05, 1.66);
+  draw('box', '#e2b992', 6.38, 1.02, 1.55, 0.08, 0.05, 1.66);
+  // Neatly rolled & stacked pastel towels with ribbon bands
+  draw('box', '#cfe8ff', 6.36, 0.76, 1.12, 0.18, 0.20, 0.68);
+  draw('box', '#dff7f0', 6.36, 1.18, 1.12, 0.18, 0.18, 0.68);
+  draw('box', '#ffd8e8', 6.36, 0.78, 1.96, 0.18, 0.24, 0.68);
+  draw('box', '#fff3c4', 6.36, 1.18, 1.96, 0.18, 0.18, 0.68);
+  // Always-visible Woven Wicker Laundry Hamper with braided rim & handles!
+  drawShadow(5.85, 1.55, 0.42, 0.42, 0.16);
+  draw('cup', '#d9b382', 5.85, 0.36, 1.55, 0.74, 0.72, 0.74);
+  draw('torus', '#b88c5a', 5.85, 0.71, 1.55, 0.72, 0.16, 0.72);
+  draw('torus', '#a07244', 5.85, 0.75, 1.20, 0.16, 0.14, 0.14, Math.PI/2, 0, 0);
+  draw('torus', '#a07244', 5.85, 0.75, 1.90, 0.16, 0.14, 0.14, Math.PI/2, 0, 0);
+  for (let i = 0; i < state.laundryPile; i++) {
+    draw('sphere', i%2===0 ? '#ffffff' : '#cfe8ff', 5.85 + Math.sin(i*2)*0.12, 0.78 + i*0.13, 1.55 + Math.cos(i*2)*0.08, 0.46, 0.24, 0.40);
+  }
+
+  // === Right Hand-Wash Sink (tiled backsplash, oval mirror, arched faucet, bubbles, towel bar!) ===
+  drawShadow(6.9, 3.95, 0.80, 0.85, 0.18);
+  draw('box', '#ffffff', 6.95, 0.52, 3.95, 1.06, 1.04, 1.28);
+  draw('box', '#e2f4ff', 6.95, 1.06, 3.95, 1.12, 0.08, 1.34);
+  draw('box', '#c9f0ff', 6.82, 1.09, 3.95, 0.64, 0.04, 0.84, 0, 0, 0, { spec: 0.75 });
+  draw('disc', '#64748b', 6.82, 1.115, 3.95, 0.10, 1, 0.10);
+  // Arched chrome faucet + hot/cold handles
+  draw('cyl', '#94a3b8', 7.30, 1.32, 3.95, 0.08, 0.48, 0.08, 0, 0, 0, { spec: 0.75 });
+  draw('box', '#94a3b8', 7.12, 1.54, 3.95, 0.36, 0.075, 0.08, 0, 0, 0, { spec: 0.75 });
+  draw('cyl', '#94a3b8', 6.96, 1.48, 3.95, 0.06, 0.12, 0.06, 0, 0, 0, { spec: 0.75 });
+  draw('sphere', '#ff7c70', 7.26, 1.18, 3.74, 0.09, 0.08, 0.09);
+  draw('sphere', '#4cc9f0', 7.26, 1.18, 4.16, 0.09, 0.08, 0.09);
+  // Soap pump + floating soap bubbles!
+  draw('cyl', '#ff99ac', 6.85, 1.21, 4.42, 0.15, 0.24, 0.15, 0, 0, 0, { spec: 0.55 });
+  draw('cyl', '#ffffff', 6.85, 1.37, 4.42, 0.05, 0.10, 0.05);
+  draw('box', '#ffffff', 6.80, 1.41, 4.42, 0.12, 0.035, 0.04);
+  draw('sphere', '#e0f7ff', 6.82, 1.26 + Math.sin(state.time*2.2)*0.05, 3.90, 0.10, 0.10, 0.10, 0, 0, 0, { unlit: true, alpha: 0.65 });
+  // Wall tile backsplash + framed mirror + side hand towel!
+  draw('box', '#d6f0e8', 7.50, 1.52, 3.95, 0.06, 0.86, 1.26);
+  draw('box', '#e2b992', 7.46, 1.72, 3.95, 0.06, 0.66, 0.72);
+  draw('box', '#d8f3ff', 7.42, 1.72, 3.95, 0.04, 0.54, 0.60, 0, 0, 0, { unlit: true, spec: 0.9 });
+  draw('box', '#dff7f0', 6.38, 0.74, 3.95, 0.08, 0.36, 0.28);
+
+  // === Detailed Dual-Compartment Mop Caddy & Wringer ===
+  drawShadow(-4.1, 4.85, 0.52, 0.48, 0.16);
+  draw('box', '#ffd166', -4.1, 0.28, 4.85, 0.66, 0.52, 0.54);
+  draw('box', '#f4a261', -4.1, 0.55, 4.85, 0.70, 0.05, 0.58);
+  draw('box', '#ffe599', -4.26, 0.64, 4.85, 0.28, 0.24, 0.46);
+  draw('box', '#64748b', -4.08, 0.76, 4.85, 0.06, 0.18, 0.06);
+  [-0.26, 0.26].forEach(ox => [-0.20, 0.20].forEach(oz =>
+    draw('cyl', '#3c4d5e', -4.1+ox, 0.05, 4.85+oz, 0.10, 0.08, 0.10, Math.PI/2, 0, 0)));
+  draw('cyl', '#d6a472', -3.96, 0.92, 4.85, 0.055, 1.38, 0.055, 0, 0, 0.12);
+  draw('sphere', '#fff8d6', -3.90, 0.52, 4.85, 0.30, 0.18, 0.30);
+
+  // === Lobby Welcome Mat & Waiting Bench (with throw pillow & mini magazine table!) ===
+  draw('box', '#f28db8', -1.8, 0.025, 5.75, 2.28, 0.04, 0.94);
+  draw('box', '#ffffff', -1.8, 0.04, 5.75, 1.92, 0.02, 0.66);
+  draw('box', '#f28db8', -1.8, 0.045, 5.75, 1.54, 0.015, 0.36);
+  // Sliding glass entrance frame
+  draw('box', '#e2b992', -3.05, 1.1, 6.22, 0.22, 2.2, 0.22);
+  draw('box', '#e2b992', -0.55, 1.1, 6.22, 0.22, 2.2, 0.22);
+  draw('box', '#e2b992', -1.80, 2.15, 6.22, 2.74, 0.24, 0.24);
+  draw('box', '#d6f0ff', -1.80, 1.05, 6.22, 2.35, 1.98, 0.05, 0, 0, 0, { unlit: true, alpha: 0.26 });
+
+  // Visitor Waiting Bench + Plush Throw Pillow + Mini Side Table
+  drawShadow(1.9, 5.45, 1.20, 0.58, 0.16);
+  draw('box', '#e2b992', 1.9, 0.36, 5.45, 2.14, 0.12, 0.74);
+  draw('box', '#ffc8dd', 1.9, 0.46, 5.45, 1.96, 0.13, 0.64);
+  draw('sphere', '#fff3c4', 1.22, 0.62, 5.45, 0.36, 0.28, 0.28, 0, 0, 0.22);
+  draw('sphere', '#c8f0ee', 2.55, 0.62, 5.45, 0.34, 0.26, 0.28, 0, 0, -0.2);
+  [-0.88, 0.88].forEach(lx => draw('cyl', '#b58e6b', 1.9+lx, 0.18, 5.45, 0.12, 0.36, 0.12));
+
+  // === Floor Spills (Additional Works!) ===
+  state.spills.forEach(sp => {
+    const hover = state.hoverTarget && state.hoverTarget.type === 'spill' && state.hoverTarget.id === sp.id;
+    draw('disc', sp.color, sp.x, 0.025, sp.z, 1.25, 1, 1.05, 0, sp.rot, 0, { alpha: 0.78, spec: 0.7 });
+    draw('disc', '#ffffff', sp.x + 0.18, 0.028, sp.z - 0.12, 0.24, 1, 0.18, 0, 0, 0, { unlit: true, alpha: 0.7 });
+    if (hover) draw('torus', '#ffd166', sp.x, 0.05, sp.z, 1.55, 0.4, 1.55, 0, 0, 0, { unlit: true });
+  });
+
+  // === Beds & Patients ===
+  state.patients.forEach(drawBedAndPatient);
+
+  // === Nurse, Doctor, Visitors ===
+  drawNurse();
+  drawDoctor();
+  drawVisitors();
+
+  // === Click-destination ring ===
+  if (nurse.hasDest) {
+    const pulse = 0.55 + Math.sin(state.time * 8) * 0.08;
+    draw('torus', '#4ec4a8', nurse.targetX, 0.04, nurse.targetZ, pulse * 1.15, 0.2, pulse * 1.15, 0, 0, 0, { unlit: true });
+  }
+
+  // === 3D Particles (hearts, sparkles, bubbles, steam) ===
+  state.particles.forEach(pt => {
+    draw(pt.shape || 'sphere', pt.color, pt.x, pt.y, pt.z, pt.s, pt.s, pt.s, 0, state.time*3, 0, {
+      unlit: true, alpha: Math.max(0, pt.life / pt.maxLife)
+    });
+  });
+}
+
+/* ============================================================
+   7. EFFECTS, TOASTS, BANNERS & FLOATING TEXT
+   ============================================================ */
+function spawnParticles(x, y, z, color, count = 8, spread = 1.6) {
+  for (let i = 0; i < count; i++) {
+    state.particles.push({
+      x: x + (Math.random() - 0.5) * 0.4,
+      y: y + Math.random() * 0.3,
+      z: z + (Math.random() - 0.5) * 0.4,
+      vx: (Math.random() - 0.5) * spread,
+      vy: 1.5 + Math.random() * 1.9,
+      vz: (Math.random() - 0.5) * spread,
+      s: 0.14 + Math.random() * 0.12,
+      color,
+      life: 0.75 + Math.random() * 0.45,
+      maxLife: 1.1,
+      shape: 'sphere',
+    });
+  }
+}
+
+function addFloat(x, y, z, text, color = '#2f9980') {
+  const el = document.createElement('div');
+  el.className = 'w-float';
+  el.textContent = text;
+  el.style.color = color;
+  document.getElementById('world-labels').appendChild(el);
+  state.floats.push({ x, y, z, el, life: 1.25 });
+}
+
+let bannerTimer = null;
+function showBanner(msg, kind = '') {
+  const b = document.getElementById('event-banner');
+  b.textContent = msg;
+  b.className = `show ${kind}`;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => b.classList.remove('show'), 3600);
+}
+
+function toast(msg) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  box.appendChild(el);
+  setTimeout(() => el.remove(), 2800);
+}
+
+function awardScore(pts, x, y, z, label = '') {
+  const mult = state.cleanStreak > 1 ? 1 + (state.cleanStreak - 1) * 0.25 : 1;
+  const total = Math.round(pts * mult);
+  state.score += total;
+  if (x !== undefined) addFloat(x, y, z, `${label ? label + ' ' : ''}+${total}`, mult > 1.1 ? '#2f9980' : '#d18d22');
+  if (state.cleanHandsCharges > 0) {
+    state.cleanHandsCharges--;
+    if (state.cleanHandsCharges === 0 && state.cleanStreak > 1) {
+      state.cleanStreak = 1;
+    }
+  }
+  updateHUD();
+}
+
+/* ============================================================
+   8. SIX INTERACTIVE MINI-GAMES
+   ============================================================ */
+const mgOverlay = document.getElementById('mg-overlay');
+const mgStage = document.getElementById('mg-stage');
+let mgRaf = null;
+let mgCleanup = null;
+
+function closeMiniGame() {
+  if (mgRaf) { cancelAnimationFrame(mgRaf); mgRaf = null; }
+  if (mgCleanup) { mgCleanup(); mgCleanup = null; }
+  state.activeMiniGame = null;
+  mgOverlay.classList.remove('open');
+}
+
+function openMiniGame(opts) {
+  // Optional chill Auto-Assist skips interactive timing cleanly
+  if (state.autoAssist && !opts.force) {
+    opts.onDone(1.0);
+    return;
+  }
+  closeMiniGame();
+  state.activeMiniGame = opts.type;
+  document.getElementById('mg-badge').textContent = opts.badge || 'MINI-GAME';
+  document.getElementById('mg-title').textContent = opts.title;
+  document.getElementById('mg-desc').textContent = opts.desc;
+  mgStage.innerHTML = '';
+  mgOverlay.classList.add('open');
+
+  if (opts.type === 'reposition') runRepositionMG(opts);
+  else if (opts.type === 'meds') runMedsMG(opts);
+  else if (opts.type === 'rhythm') runRhythmMG(opts);
+  else if (opts.type === 'scrub') runScrubMG(opts);
+  else if (opts.type === 'soup') runSoupMG(opts);
+  else if (opts.type === 'iv') runIvMG(opts);
+}
+
+// Unified instant tap/click/Space/Enter handler (fixes missed clicks & makes stage tapping feel great!)
+function bindTap(btn, fn) {
+  let last = 0;
+  const fire = (e) => {
+    const now = performance.now();
+    if (now - last < 80) return;
+    last = now;
+    if (e) e.stopPropagation();
+    fn();
+  };
+  const onStage = (e) => {
+    if (e.target.closest('button') && e.target.closest('button') !== btn) return;
+    e.preventDefault();
+    fire(e);
+  };
+  const onKey = (e) => {
+    if (e.code === 'Space' || e.code === 'Enter') {
+      e.preventDefault();
+      fire();
+    }
+  };
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); fire(e); });
+  btn.addEventListener('click', (e) => { e.preventDefault(); fire(e); });
+  mgStage.addEventListener('pointerdown', onStage);
+  window.addEventListener('keydown', onKey);
+  return () => {
+    mgStage.removeEventListener('pointerdown', onStage);
+    window.removeEventListener('keydown', onKey);
+  };
+}
+
+// 1. Repositioning Rhythm ("Gentle Roll & Pillow Tuck")
+function runRepositionMG(opts) {
+  const p = opts.patient;
+  const target = opts.targetPos || p.targetPos || 'left';
+  const renderPick = () => {
+    mgStage.innerHTML = `
+      <div style="font-size:44px; line-height:1;">${p.emoji}</div>
+      <div style="font-size:13px; font-weight:800; color:var(--ink-soft);">Target comfort position: <b style="color:var(--mint-dark)">${POS_MAP[target].emoji} ${POS_MAP[target].label}</b></div>
+      <div class="pos-dial">
+        ${POS_LIST.map(ps => `
+          <button type="button" class="pos-choice ${ps.id === target ? 'target' : ''} ${ps.id === p.pos ? 'current' : ''}" data-pos="${ps.id}">
+            ${ps.emoji} ${ps.label}${ps.id === target ? ' ★' : ''}${ps.id === p.pos ? ' (Now)' : ''}
+          </button>
+        `).join('')}
+      </div>
+    `;
+    mgStage.querySelectorAll('.pos-choice').forEach(btn => {
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const chosen = btn.dataset.pos;
+        if (chosen === p.pos) { sfx.oops(); return; }
+        sfx.click();
+        startRoll(chosen);
+      });
+      btn.onclick = (e) => {
+        e.preventDefault();
+        const chosen = btn.dataset.pos;
+        if (chosen === p.pos) { sfx.oops(); return; }
+        sfx.click();
+        startRoll(chosen);
+      };
+    });
+  };
+  const startRoll = (chosen) => {
+    mgStage.innerHTML = `
+      <div style="font-size:42px; transition:transform 0.2s;" id="mg-roll-emoji">${p.emoji}</div>
+      <div style="font-size:13px; font-weight:800;">Click/tap anywhere or press <b>Space</b> when inside the green zone!</div>
+      <div class="mg-meter">
+        <div class="mg-target" style="left:34%; width:32%;"></div>
+        <div class="mg-cursor" id="mg-cur" style="left:10%;"></div>
+      </div>
+      <button type="button" class="mg-big-btn mint" id="mg-go">Tuck Pillow! 🛏️</button>
+    `;
+    let t = 0, done = false;
+    const cur = document.getElementById('mg-cur');
+    const em = document.getElementById('mg-roll-emoji');
+    const tick = () => {
+      if (done) return;
+      t += 0.042;
+      const v = (Math.sin(t) * 0.5 + 0.5) * 100;
+      cur.style.left = v + '%';
+      em.style.transform = `rotate(${(v - 50) * 0.55}deg)`;
+      mgRaf = requestAnimationFrame(tick);
+    };
+    mgRaf = requestAnimationFrame(tick);
+    const hit = () => {
+      if (done) return;
+      done = true;
+      const v = (Math.sin(t) * 0.5 + 0.5) * 100;
+      const perf = (v >= 34 && v <= 66);
+      const q = (perf ? 1.0 : 0.72) * (chosen === target ? 1.0 : 0.78);
+      if (perf) sfx.perfect(); else sfx.success();
+      closeMiniGame();
+      opts.onDone(q, chosen);
+    };
+    mgCleanup = bindTap(document.getElementById('mg-go'), hit);
+  };
+  renderPick();
+}
+
+// 2. Medicine Sorting & Dosing
+function runMedsMG(opts) {
+  const medKinds = [
+    { id: 'fever', emoji: '🧪', label: 'Berry Syrup', color: '#ff8fab', sym: 'Fever / Warm' },
+    { id: 'pain',  emoji: '💊', label: 'Mint Relief', color: '#4ec4a8', sym: 'Soreness / Rest' },
+    { id: 'cough', emoji: '🍯', label: 'Honey Drops', color: '#f7b84b', sym: 'Cough / Throat' },
+  ];
+  const answer = opts.urgentKind === 'fever' ? medKinds[0]
+               : opts.urgentKind === 'cough' ? medKinds[2]
+               : medKinds[Math.floor(Math.random() * medKinds.length)];
+  mgStage.innerHTML = `
+    <div style="background:var(--honey-soft); border-radius:14px; padding:8px 14px; font-size:13px; font-weight:900;">
+      Match for ${opts.patient.emoji} ${opts.patient.name}: <span style="color:var(--coral-dark)">${answer.sym} (${answer.label})</span>
+    </div>
+    <div class="pill-grid">
+      ${medKinds.map(m => `
+        <button type="button" class="pill-opt" data-m="${m.id}">
+          <span class="pe">${m.emoji}</span>
+          <span>${m.label}</span>
+        </button>
+      `).join('')}
+    </div>
+    <div id="mg-med-msg" style="font-size:12px; font-weight:800; color:var(--ink-soft);">Tap the matching medication bottle!</div>
+  `;
+  let mistakes = 0, solved = false;
+  mgStage.querySelectorAll('.pill-opt').forEach(btn => {
+    const pick = (e) => {
+      if (solved) return;
+      if (e) e.stopPropagation();
+      if (btn.dataset.m === answer.id) {
+        solved = true;
+        sfx.perfect();
+        closeMiniGame();
+        opts.onDone(mistakes === 0 ? 1.0 : 0.72);
+      } else {
+        mistakes++;
+        sfx.oops();
+        btn.style.opacity = '0.4';
+        document.getElementById('mg-med-msg').textContent = 'Oops! Check the label and try again!';
+      }
+    };
+    btn.addEventListener('pointerdown', (e) => { e.preventDefault(); pick(e); });
+    btn.onclick = pick;
+  });
+}
+
+// 3. Vital Signs / Breathing / Emergency Rhythm ("Pulse Catch")
+function runRhythmMG(opts) {
+  let hits = 0, done = false;
+  const need = opts.need || 3;
+  mgStage.innerHTML = `
+    <div style="font-size:38px;" id="mg-beat-em">${opts.icon || '💓'}</div>
+    <div style="font-size:13px; font-weight:800;">Hits: <b id="mg-hits">0</b> / ${need} — click/tap anywhere or press <b>Space</b> in the mint zone!</div>
+    <div class="mg-meter">
+      <div class="mg-target" style="left:36%; width:28%;"></div>
+      <div class="mg-cursor" id="mg-cur" style="left:10%;"></div>
+    </div>
+    <button type="button" class="mg-big-btn" id="mg-pulse-btn">Tap Beat!</button>
+  `;
+  let pos = 0, dir = 1;
+  const spd = opts.fast ? 1.95 : 1.45;
+  const cur = document.getElementById('mg-cur');
+  const em = document.getElementById('mg-beat-em');
+  const tick = () => {
+    if (done) return;
+    pos += dir * spd;
+    if (pos >= 98) { pos = 98; dir = -1; }
+    if (pos <= 2)  { pos = 2;  dir = 1; }
+    cur.style.left = pos + '%';
+    mgRaf = requestAnimationFrame(tick);
+  };
+  mgRaf = requestAnimationFrame(tick);
+  const tap = () => {
+    if (done) return;
+    if (pos >= 34 && pos <= 68) {
+      hits++;
+      sfx.heartbeat();
+      em.style.transform = 'scale(1.3)';
+      setTimeout(() => em.style.transform = 'scale(1)', 110);
+      document.getElementById('mg-hits').textContent = hits;
+      if (hits >= need) {
+        done = true;
+        sfx.perfect();
+        closeMiniGame();
+        opts.onDone(1.0);
+      }
+    } else {
+      sfx.oops();
+      em.style.transform = 'translateX(-5px)';
+      setTimeout(() => em.style.transform = 'translateX(0)', 90);
+    }
+  };
+  mgCleanup = bindTap(document.getElementById('mg-pulse-btn'), tap);
+}
+
+// 4. Hygiene / Spill Scrub ("Bubble Scrub")
+function runScrubMG(opts) {
+  const count = opts.count || 6;
+  const spotEmoji = opts.spotEmoji || '🫧';
+  let left = count;
+  mgStage.innerHTML = `
+    <div style="font-size:13px; font-weight:800;">Click or swipe every spot clean! Left: <b id="mg-left">${left}</b></div>
+    <div class="scrub-pad" id="scrub-pad"></div>
+  `;
+  const pad = document.getElementById('scrub-pad');
+  for (let i = 0; i < count; i++) {
+    const s = document.createElement('div');
+    s.className = 'scrub-spot';
+    s.textContent = spotEmoji;
+    s.style.left = (16 + Math.random() * 68) + '%';
+    s.style.top = (22 + Math.random() * 58) + '%';
+    const clean = () => {
+      if (s.classList.contains('cleaned')) return;
+      s.classList.add('cleaned');
+      sfx.pop();
+      left--;
+      document.getElementById('mg-left').textContent = left;
+      if (left <= 0) {
+        sfx.success();
+        setTimeout(() => { closeMiniGame(); opts.onDone(1.0); }, 200);
+      }
+    };
+    s.addEventListener('pointerdown', (e) => { e.preventDefault(); clean(); });
+    s.addEventListener('pointerenter', (e) => { if (e.buttons > 0) clean(); });
+    pad.appendChild(s);
+  }
+}
+
+// 5. Feeding & Hydration ("Spoon Timing / Cozy Sip")
+function runSoupMG(opts) {
+  let fill = 0, sips = 0, t = 0, done = false;
+  const icon = opts.isWater ? '💧' : '🍲';
+  mgStage.innerHTML = `
+    <div style="font-size:44px;" id="mg-feed-em">${opts.patient.emoji}</div>
+    <div style="font-size:13px; font-weight:800;">Click/tap anywhere or press <b>Space</b> for 3 cozy sips! <b id="mg-sips">0</b> / 3</div>
+    <div class="mg-meter">
+      <div class="mg-target" style="left:55%; width:35%;"></div>
+      <div id="mg-fill" style="height:100%; width:0%; background:linear-gradient(90deg,#ffd166,#4ec4a8); transition:width 0.08s linear;"></div>
+    </div>
+    <button type="button" class="mg-big-btn mint" id="mg-sip-btn">Give ${icon}!</button>
+  `;
+  const fEl = document.getElementById('mg-fill');
+  const tick = () => {
+    if (done) return;
+    t += 0.055;
+    fill = (Math.sin(t) * 0.5 + 0.5) * 100;
+    fEl.style.width = fill + '%';
+    mgRaf = requestAnimationFrame(tick);
+  };
+  mgRaf = requestAnimationFrame(tick);
+  const sip = () => {
+    if (done) return;
+    sips++;
+    sfx.pop();
+    const em = document.getElementById('mg-feed-em');
+    em.style.transform = 'scale(1.22)';
+    setTimeout(() => em.style.transform = 'scale(1)', 140);
+    document.getElementById('mg-sips').textContent = sips;
+    if (sips >= 3) {
+      done = true;
+      sfx.success();
+      closeMiniGame();
+      opts.onDone(1.0);
+    }
+  };
+  mgCleanup = bindTap(document.getElementById('mg-sip-btn'), sip);
+}
+
+// 6. IV Drip Flow Control ("Drop Balance")
+function runIvMG(opts) {
+  let holding = false, level = 22, holdGood = 0, done = false;
+  mgStage.innerHTML = `
+    <div style="font-size:36px;">💧</div>
+    <div style="font-size:13px; font-weight:800;">Hold anywhere (or <b>Space</b>) to keep drip in the green band!</div>
+    <div class="mg-meter">
+      <div class="mg-target" style="left:43%; width:30%;"></div>
+      <div class="mg-cursor" id="mg-cur" style="left:22%;"></div>
+    </div>
+    <div style="width:100%; height:10px; background:#eee; border-radius:99px; overflow:hidden;">
+      <div id="mg-iv-prog" style="height:100%; width:0%; background:var(--mint);"></div>
+    </div>
+    <button type="button" class="mg-big-btn mint" id="mg-iv-btn">Hold Clamp 💧</button>
+  `;
+  const cur = document.getElementById('mg-cur');
+  const progEl = document.getElementById('mg-iv-prog');
+  const down = (e) => { if (e && e.target.closest && e.target.closest('#mg-cancel')) return; if (e) e.preventDefault(); holding = true; };
+  const up = () => { holding = false; };
+  mgStage.addEventListener('pointerdown', down);
+  window.addEventListener('pointerup', up);
+  window.addEventListener('pointercancel', up);
+  window.addEventListener('blur', up);
+  const kd = (e) => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); holding = true; } };
+  const ku = (e) => { if (e.code === 'Space' || e.code === 'Enter') holding = false; };
+  window.addEventListener('keydown', kd);
+  window.addEventListener('keyup', ku);
+  mgCleanup = () => {
+    mgStage.removeEventListener('pointerdown', down);
+    window.removeEventListener('pointerup', up);
+    window.removeEventListener('pointercancel', up);
+    window.removeEventListener('blur', up);
+    window.removeEventListener('keydown', kd);
+    window.removeEventListener('keyup', ku);
+  };
+  const tick = () => {
+    if (done) return;
+    level += holding ? 1.15 : -0.82;
+    level = Math.max(4, Math.min(96, level));
+    cur.style.left = level + '%';
+    if (level >= 42 && level <= 74) holdGood += 1.9;
+    else holdGood = Math.max(0, holdGood - 0.4);
+    progEl.style.width = Math.min(100, holdGood) + '%';
+    if (holdGood >= 100) {
+      done = true;
+      sfx.perfect();
+      closeMiniGame();
+      opts.onDone(1.0);
+      return;
+    }
+    mgRaf = requestAnimationFrame(tick);
+  };
+  mgRaf = requestAnimationFrame(tick);
+}
+
+document.getElementById('mg-cancel').onclick = closeMiniGame;
+
+/* ============================================================
+   9. INTERACTIONS, ACTIONS & NURSE WALKING
+   ============================================================ */
+function sendNurseTo(x, z, action = null) {
+  const safe = NAV.findPath(nurse.x, nurse.z, x, z);
+  nurse.path = safe;
+  const end = safe[safe.length - 1] || { x, z };
+  nurse.targetX = end.x;
+  nurse.targetZ = end.z;
+  nurse.hasDest = true;
+  nurse.pendingAction = action;
+}
+
+function executeStationAction(stationId) {
+  sfx.click();
+  if (stationId === 'pantry-water') {
+    nurse.holding = 'water'; sfx.pickup();
+    addFloat(nurse.x, 1.9, nurse.z, '💧 Water Ready');
+  } else if (stationId === 'pantry-soup') {
+    nurse.holding = 'soup'; sfx.pickup();
+    addFloat(nurse.x, 1.9, nurse.z, '🍲 Warm Soup');
+  } else if (stationId === 'meds') {
+    if (state.medStock <= 1 && !nurse.holding) {
+      nurse.holding = 'crate'; state.medStock = 5; sfx.pickup();
+      state.stats.chores++;
+      awardScore(20, -6.6, 1.8, 4.15, 'Restocked!');
+      toast('💊 Med cart restocked & ready!');
+    } else if (state.medStock > 0) {
+      nurse.holding = 'meds'; state.medStock--; sfx.pickup();
+      addFloat(nurse.x, 1.9, nurse.z, '💊 Med Tray');
+    }
+  } else if (stationId === 'linen') {
+    if (state.laundryPile > 0) {
+      openMiniGame({
+        type: 'scrub', badge: 'CHORE · LAUNDRY', title: 'Fold Fresh Linens',
+        desc: 'Smooth and fold the cozy clinic sheets!', count: 5, spotEmoji: '🧺',
+        onDone: () => {
+          state.laundryPile = 0;
+          nurse.holding = 'towel';
+          state.stats.chores++;
+          awardScore(35, 6.2, 1.8, 1.55, 'Folded!');
+          toast('🧺 Crisp laundry folded! Holding Warm Towel.');
+        }
+      });
+    } else {
+      nurse.holding = nurse.holding === 'towel' ? 'sheets' : 'towel';
+      sfx.pickup();
+      addFloat(nurse.x, 1.9, nurse.z, nurse.holding === 'towel' ? '🧴 Warm Towel' : '🛏️ Fresh Sheet');
+    }
+  } else if (stationId === 'sink') {
+    sfx.wash();
+    state.cleanStreak = Math.min(4, state.cleanStreak + 1);
+    state.cleanHandsCharges = 4;
+    spawnParticles(nurse.x, 1.3, nurse.z, '#a5f3fc', 10, 1.2);
+    addFloat(nurse.x, 2.0, nurse.z, `🧼 Clean Streak x${state.cleanStreak}!`, '#2f9980');
+    updateHUD();
+  } else if (stationId === 'station') {
+    if (state.lampOut) {
+      state.lampOut = false;
+      state.stats.chores++;
+      sfx.perfect();
+      spawnParticles(0, 1.8, 1.65, '#ffe082', 14);
+      awardScore(55, 0, 2.1, 1.65, 'Lights Restored! 💡');
+      toast('💡 Warm night lamps restored!');
+      return;
+    }
+    if (state.chartQueue > 0) {
+      state.chartQueue--;
+      state.stats.chores++;
+      sfx.success();
+      spawnParticles(0, 1.6, 1.65, '#ffe082', 8);
+      awardScore(30, 0, 2.0, 1.65, 'Chart Logged!');
+      if (state.doctor) {
+        nurse.holding = 'chart';
+        toast('📋 Grabbed Dr. Hoot’s Exam Chart!');
+      }
+    } else if (state.doctor) {
+      nurse.holding = 'chart'; sfx.pickup();
+      addFloat(nurse.x, 1.9, nurse.z, '📋 Exam Chart');
+    } else {
+      toast('📋 All charts are up to date!');
+    }
+  } else if (stationId === 'mop') {
+    nurse.holding = 'mop'; sfx.pickup();
+    addFloat(nurse.x, 1.9, nurse.z, '🧹 Mop Ready');
+  }
+  updateHUD();
+}
+
+function performBedAction(p, mode) {
+  sfx.animalChirp(p.species);
+  state.selectedBed = p.id;
+
+  // Determine smart default action when user simply clicks the bed
+  if (mode === 'smart') {
+    if (p.emergency) mode = 'emergency';
+    else if (p.docWaiting && state.doctor) mode = 'doctor';
+    else if (nurse.holding === 'water') mode = 'water';
+    else if (nurse.holding === 'soup') mode = 'soup';
+    else if (nurse.holding === 'meds') mode = 'meds';
+    else if (nurse.holding === 'towel') mode = 'towel';
+    else if (nurse.holding === 'sheets') mode = 'sheets';
+    else if (p.pressure >= 65) mode = 'repo';
+    else if (p.need) mode = p.need;
+    else if (p.dirtySheets) mode = 'sheets';
+    else mode = 'comfort';
+  }
+
+  // Handle Emergency!
+  if (mode === 'emergency' && p.emergency) {
+    const em = p.emergency;
+    if (em === 'iv') {
+      openMiniGame({
+        type: 'iv', badge: '🚨 EMERGENCY · IV LINE', title: `Stabilize ${p.name}'s IV`,
+        desc: 'Keep the IV flow clamp balanced in the green zone!',
+        onDone: () => resolveEmergency(p, 95, 'IV Stabilized!'),
+      });
+    } else if (em === 'fever') {
+      openMiniGame({
+        type: 'meds', badge: '🚨 EMERGENCY · FEVER SPIKE', title: `Cool ${p.name}'s Fever!`,
+        desc: 'Give the right fever-cooling Berry Syrup!', urgentKind: 'fever', patient: p,
+        onDone: () => {
+          p.hygiene = Math.min(100, p.hygiene + 22);
+          resolveEmergency(p, 110, 'Fever Down!');
+        }
+      });
+    } else if (em === 'cough') {
+      if (p.pos !== 'sit') p.pos = 'sit';
+      openMiniGame({
+        type: 'rhythm', badge: '🚨 EMERGENCY · COUGHING FIT', title: `Help ${p.name} Breathe!`,
+        desc: 'Sat upright! Tap the gentle back-pat rhythm!', icon: '💨', need: 3, fast: true,
+        onDone: () => resolveEmergency(p, 115, 'Breathing Clear!'),
+      });
+    } else if (em === 'fall') {
+      openMiniGame({
+        type: 'reposition', badge: '🚨 EMERGENCY · FALL RISK', title: `Guide ${p.name} Back Safely`,
+        desc: 'Ease them back into bed and raise the soft rails!', patient: p, targetPos: 'back',
+        onDone: (q, chosen) => { p.pos = chosen; p.pressure = Math.max(0, p.pressure - 40); resolveEmergency(p, 105, 'Safe in Bed!'); }
+      });
+    } else if (em === 'breathing') {
+      openMiniGame({
+        type: 'rhythm', badge: '🚨 CODE ALERT · VITALS', title: `Stabilize ${p.name}!`,
+        desc: 'Match the steady heart-paw rhythm on the monitor!', icon: '💓', need: 4, fast: true,
+        onDone: () => resolveEmergency(p, 140, 'Saved!'),
+      });
+    }
+    return;
+  }
+
+  // Handle Doctor Assist!
+  if (mode === 'doctor' && p.docWaiting && state.doctor) {
+    openMiniGame({
+      type: 'rhythm', badge: '🦉 DR. HOOT CHECK-UP', title: `Assist ${p.name}'s Exam`,
+      desc: 'Hold the stethoscope & match the gentle heartbeat!', icon: '🩺', need: 2,
+      onDone: () => {
+        p.docWaiting = false;
+        p.recovery = Math.min(100, p.recovery + 24);
+        p.mood = Math.min(100, p.mood + 18);
+        p.happyTimer = 3.0;
+        if (nurse.holding === 'chart') nurse.holding = null;
+        state.stats.docAssists++;
+        spawnParticles(p.x, 1.5, p.z, '#65b8f0', 14);
+        awardScore(95, p.x, 2.2, p.z, 'Dr. Assist!');
+        state.doctor.advanceNext();
+        checkDischarge(p);
+        updateHUD();
+      }
+    });
+    return;
+  }
+
+  // Repositioning!
+  if (mode === 'repo') {
+    const tPos = p.targetPos !== p.pos ? p.targetPos : POS_LIST[(POS_LIST.findIndex(x=>x.id===p.pos)+1)%4].id;
+    openMiniGame({
+      type: 'reposition', badge: 'REPOSITIONING', title: `Turn ${p.name} Gently`,
+      desc: `Relieve pressure by turning to ${POS_MAP[tPos].label}!`, patient: p, targetPos: tPos,
+      onDone: (q, chosen) => {
+        p.pos = chosen;
+        p.pressure = 0;
+        p.targetPos = POS_LIST[(POS_LIST.findIndex(x=>x.id===chosen)+1)%4].id;
+        p.mood = Math.min(100, p.mood + 14 * q);
+        p.recovery = Math.min(100, p.recovery + 9 * q);
+        p.happyTimer = 2.4;
+        if (p.need === 'repo') p.need = null;
+        state.stats.repos++;
+        state.stats.care++;
+        state.chartQueue = Math.min(4, state.chartQueue + (Math.random() < 0.35 ? 1 : 0));
+        spawnParticles(p.x, 1.4, p.z, '#4ec4a8', 12);
+        awardScore(Math.round(55 * q), p.x, 2.1, p.z, q > 0.9 ? 'Comfy! ★' : 'Turned!');
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Feeding / Water
+  if (mode === 'water' || mode === 'soup') {
+    const isWater = mode === 'water';
+    if (nurse.holding !== mode) {
+      toast(`${isWater ? '💧 Grab Water' : '🍲 Grab Soup'} from Pantry first! Walking there...`);
+      sendNurseTo(STATION_MAP['pantry-'+mode].sx, STATION_MAP['pantry-'+mode].sz, { type: 'station', id: 'pantry-'+mode });
+      return;
+    }
+    openMiniGame({
+      type: 'soup', badge: isWater ? 'HYDRATION' : 'NUTRITION',
+      title: `${isWater ? 'Water' : 'Honey Soup'} for ${p.name}`,
+      desc: p.pos === 'sit' ? 'Sitting upright bonus active! ✨' : 'Tip: Sitting up makes meals extra cozy!',
+      patient: p, isWater,
+      onDone: () => {
+        nurse.holding = null;
+        const sitBonus = p.pos === 'sit' ? 1.25 : 1.0;
+        p.food = Math.min(100, p.food + (isWater ? 34 : 42) * sitBonus);
+        p.mood = Math.min(100, p.mood + 12);
+        p.recovery = Math.min(100, p.recovery + 11 * sitBonus);
+        p.happyTimer = 2.2;
+        if (p.need === mode) p.need = null;
+        state.stats.care++;
+        spawnParticles(p.x, 1.5, p.z, '#ffe066', 10);
+        awardScore(Math.round(45 * sitBonus), p.x, 2.1, p.z, sitBonus > 1 ? 'Cozy Meal! ★' : 'Yum!');
+        if (Math.random() < 0.25 && state.spills.length < 3) spawnSpill();
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Oral Medication
+  if (mode === 'meds') {
+    if (nurse.holding !== 'meds') {
+      toast('💊 Grab Meds from the Med Cart first! Walking there...');
+      sendNurseTo(STATION_MAP['meds'].sx, STATION_MAP['meds'].sz, { type: 'station', id: 'meds' });
+      return;
+    }
+    openMiniGame({
+      type: 'meds', badge: 'MEDICATION', title: `Dose Check for ${p.name}`,
+      desc: 'Match the right medication safely!', patient: p,
+      onDone: (q) => {
+        nurse.holding = null;
+        p.recovery = Math.min(100, p.recovery + 16 * q);
+        p.mood = Math.min(100, p.mood + 8);
+        p.happyTimer = 2.2;
+        if (p.need === 'meds') p.need = null;
+        state.stats.care++;
+        state.chartQueue = Math.min(4, state.chartQueue + 1);
+        spawnParticles(p.x, 1.5, p.z, '#ff8fab', 11);
+        awardScore(Math.round(60 * q), p.x, 2.1, p.z, q > 0.9 ? 'Exact Dose! ★' : 'Given!');
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Hygiene Towel / Fresh Sheets
+  if (mode === 'towel' || mode === 'sheets') {
+    if (nurse.holding !== mode && mode === 'towel' && !p.dirtySheets) {
+      toast('🧺 Grab a Warm Towel from Linen first! Walking there...');
+      sendNurseTo(STATION_MAP['linen'].sx, STATION_MAP['linen'].sz, { type: 'station', id: 'linen' });
+      return;
+    }
+    openMiniGame({
+      type: 'scrub', badge: 'HYGIENE CARE',
+      title: mode === 'sheets' ? `Freshen ${p.name}'s Bed` : `Warm Towel Care for ${p.name}`,
+      desc: 'Scrub away smudges until sparkling clean!', count: 5, spotEmoji: mode === 'sheets' ? '✨' : '🫧',
+      onDone: () => {
+        if (nurse.holding === 'towel' || nurse.holding === 'sheets') nurse.holding = null;
+        p.hygiene = 100;
+        p.dirtySheets = false;
+        p.mood = Math.min(100, p.mood + 16);
+        p.recovery = Math.min(100, p.recovery + 9);
+        p.happyTimer = 2.5;
+        if (p.need === 'towel' || p.need === 'sheets') p.need = null;
+        if (Math.random() < 0.45) state.laundryPile = Math.min(4, state.laundryPile + 1);
+        state.stats.care++;
+        spawnParticles(p.x, 1.5, p.z, '#a5f3fc', 12);
+        awardScore(48, p.x, 2.1, p.z, 'Sparkly!');
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Vitals Check
+  if (mode === 'vitals') {
+    openMiniGame({
+      type: 'rhythm', badge: 'VITAL SIGNS', title: `Check ${p.name}'s Pulse`,
+      desc: 'Catch 2 steady beats on the cute monitor!', icon: '💗', need: 2,
+      onDone: () => {
+        p.recovery = Math.min(100, p.recovery + 12);
+        p.mood = Math.min(100, p.mood + 8);
+        if (p.need === 'vitals') p.need = null;
+        state.chartQueue = Math.min(4, state.chartQueue + 1);
+        state.stats.care++;
+        spawnParticles(p.x, 1.5, p.z, '#65b8f0', 10);
+        awardScore(52, p.x, 2.1, p.z, 'Vitals Good!');
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Allergy Sneeze / Tissue Care
+  if (mode === 'sneeze') {
+    openMiniGame({
+      type: 'scrub', badge: 'ALLERGY CARE', title: `Soothe ${p.name}'s Sniffles`,
+      desc: 'Gently wipe away tickly pollen sneezes!', count: 4, spotEmoji: '🌼',
+      onDone: () => {
+        p.mood = Math.min(100, p.mood + 18);
+        p.recovery = Math.min(100, p.recovery + 11);
+        p.happyTimer = 2.4;
+        if (p.need === 'sneeze') p.need = null;
+        state.stats.care++;
+        spawnParticles(p.x, 1.5, p.z, '#fff3b0', 10);
+        awardScore(50, p.x, 2.1, p.z, 'Bless You! 🤧');
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Chilly Blanket Warm-Up
+  if (mode === 'chilly') {
+    p.pos = 'back';
+    p.hygiene = Math.min(100, p.hygiene + 12);
+    p.mood = Math.min(100, p.mood + 22);
+    p.recovery = Math.min(100, p.recovery + 10);
+    p.happyTimer = 2.6;
+    if (p.need === 'chilly') p.need = null;
+    state.stats.care++;
+    sfx.success();
+    spawnParticles(p.x, 1.5, p.z, '#ffd6a5', 12);
+    awardScore(46, p.x, 2.1, p.z, 'Warm & Cozy! 🧣');
+    checkDischarge(p);
+    return;
+  }
+
+  // Mobility Rehab Stretch
+  if (mode === 'mobility') {
+    p.pos = 'sit';
+    openMiniGame({
+      type: 'rhythm', badge: 'MOBILITY REHAB', title: `Stretch With ${p.name}`,
+      desc: 'Sit upright and guide 2 gentle rehab beats!', icon: '🤸', need: 2,
+      onDone: () => {
+        p.recovery = Math.min(100, p.recovery + 18);
+        p.mood = Math.min(100, p.mood + 15);
+        p.pressure = Math.max(0, p.pressure - 40);
+        if (p.need === 'mobility') p.need = null;
+        state.stats.care++;
+        spawnParticles(p.x, 1.6, p.z, '#4ec4a8', 14);
+        awardScore(64, p.x, 2.2, p.z, 'Strong Paws! ✨');
+        checkDischarge(p);
+      }
+    });
+    return;
+  }
+
+  // Comfort / Blanket Tuck / Call Bell / Quiet Sleep Tip-Toe Bonus
+  const wasQuiet = p.quietSleep;
+  p.quietSleep = false;
+  p.mood = Math.min(100, p.mood + 20);
+  p.recovery = Math.min(100, p.recovery + (wasQuiet ? 10 : 6));
+  p.happyTimer = 2.5;
+  nurse.happyTimer = 1.4;
+  if (p.need === 'comfort') p.need = null;
+  state.stats.care++;
+  sfx.success();
+  spawnParticles(p.x, 1.6, p.z, wasQuiet ? '#b9c8ff' : '#ff8fab', 10);
+  awardScore(wasQuiet ? 60 : 28, p.x, 2.1, p.z, wasQuiet ? '🤫 Quiet Tuck!' : '💖 Comforted!');
+  checkDischarge(p);
+}
+
+function resolveEmergency(p, pts, label) {
+  p.emergency = null;
+  p.emergTimer = 0;
+  p.mood = Math.min(100, p.mood + 20);
+  p.recovery = Math.min(100, p.recovery + 15);
+  p.happyTimer = 3.2;
+  state.stats.emerg++;
+  spawnParticles(p.x, 1.6, p.z, '#ffd166', 18, 2.4);
+  awardScore(pts, p.x, 2.3, p.z, label);
+  showBanner(`🎉 ${p.name} is safe & feeling much better!`, 'good');
+  checkDischarge(p);
+}
+
+function checkDischarge(p) {
+  if (p.recovery >= 100) {
+    state.stats.discharged++;
+    state.score += 180;
+    sfx.shiftEnd();
+    spawnParticles(p.x, 1.8, p.z, '#ffd166', 24, 2.8);
+    showBanner(`🌈 ${p.name} recovered 100%! A new animal friend arrived!`, 'good');
+    const nextProfile = PATIENT_ROSTER[state.rosterIdx % PATIENT_ROSTER.length];
+    state.rosterIdx++;
+    state.patients[p.id] = makePatient(p.id, nextProfile);
+    if (state.selectedBed === p.id) openPatientCard(p.id);
+  }
+  updateHUD();
+}
+
+function cleanSpill(sp) {
+  if (nurse.holding !== 'mop') {
+    toast('🧹 Grab the Mop first! Walking to Mop Caddy...');
+    sendNurseTo(STATION_MAP['mop'].sx, STATION_MAP['mop'].sz, { type: 'station', id: 'mop' });
+    return;
+  }
+  openMiniGame({
+    type: 'scrub', badge: 'CHORE · SPILL', title: 'Mop Up Floor Spill',
+    desc: 'Swish away the puddle so nobody slips!', count: 5, spotEmoji: '💧',
+    onDone: () => {
+      state.spills = state.spills.filter(s => s.id !== sp.id);
+      nurse.holding = null;
+      state.stats.chores++;
+      spawnParticles(sp.x, 0.5, sp.z, '#a5f3fc', 12);
+      awardScore(40, sp.x, 1.2, sp.z, 'Spotless!');
+    }
+  });
+}
+
+function greetVisitor(v) {
+  sfx.visitor();
+  if (v.state === 'waiting') {
+    const p = state.patients[v.bedId];
+    v.state = 'walkingToBed';
+    v.targetX = p.visX; v.targetZ = p.visZ;
+    v.path = NAV.findPath(v.x, v.z, p.visX, p.visZ);
+    v.greeted = true;
+    state.stats.visitors++;
+    spawnParticles(v.x, 1.5, v.z, '#ff99ac', 10);
+    awardScore(45, v.x, 2.1, v.z, 'Sanitized & Greeted!');
+    toast(`${v.emoji} ${v.name} sanitized paws and is visiting ${p.name}!`);
+  }
+}
+
+/* ============================================================
+   10. EVENTS: DOCTOR, VISITORS, SPILLS, EMERGENCIES
+   ============================================================ */
+let docToggle = 0;
+function spawnDoctor() {
+  if (state.doctor) return;
+  sfx.doctor();
+  const profile = (state.day >= 2 && docToggle++ % 2 === 1) ? DOCTOR_TYPES[1] : DOCTOR_TYPES[0];
+  showBanner(`${profile.emoji} ${profile.name} arrived for regular check-up rounds!`, 'doctor');
+  const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5).slice(0, Math.min(4, 2 + Math.min(2, state.day)));
+  const first = state.patients[order[0]];
+  const doc = {
+    profile,
+    x: -1.8, z: 5.75, ry: Math.PI, walkPhase: 0, moving: true,
+    state: 'walking', order, idx: 0, waitTimer: 0,
+    targetX: first.docX, targetZ: first.docZ,
+    path: NAV.findPath(-1.8, 5.75, first.docX, first.docZ),
+    advanceNext() {
+      this.idx++;
+      if (this.idx >= this.order.length) {
+        this.state = 'leaving';
+        this.targetX = -1.8; this.targetZ = 5.95;
+        this.path = NAV.findPath(this.x, this.z, -1.8, 5.95);
+      } else {
+        const bp = state.patients[this.order[this.idx]];
+        this.state = 'walking';
+        this.targetX = bp.docX; this.targetZ = bp.docZ;
+        this.path = NAV.findPath(this.x, this.z, bp.docX, bp.docZ);
+      }
+    }
+  };
+  state.doctor = doc;
+}
+
+function spawnVisitor() {
+  if (state.visitors.length >= 2) return;
+  const tpl = VISITOR_TYPES[Math.floor(Math.random() * VISITOR_TYPES.length)];
+  const bedId = Math.floor(Math.random() * 4);
+  const wx = 1.2 + state.visitors.length * 0.95, wz = 4.35;
+  const v = {
+    id: Math.random().toString(36).slice(2),
+    ...tpl, bedId,
+    x: -1.8, z: 5.8, ry: Math.PI, walkPhase: 0, moving: true,
+    state: 'entering', greeted: false,
+    targetX: wx, targetZ: wz,
+    path: NAV.findPath(-1.8, 5.8, wx, wz),
+    visitTimer: 22, waitTimer: 32,
+  };
+  state.visitors.push(v);
+  sfx.visitor();
+  showBanner(`${v.emoji} ${v.name} is here to visit ${state.patients[bedId].name}!`, 'visitor');
+}
+
+function spawnSpill() {
+  const spots = [
+    [-3.6, -0.55], [0.2, -0.65], [3.5, -0.55], [-2.5, 3.65], [2.8, 3.55],
+  ];
+  const [sx, sz] = spots[Math.floor(Math.random() * spots.length)];
+  if (state.spills.some(s => Math.hypot(s.x - sx, s.z - sz) < 1.2)) return;
+  state.spills.push({
+    id: Math.random().toString(36).slice(2),
+    x: sx, z: sz, rot: Math.random() * 6,
+    color: Math.random() < 0.5 ? '#80d8ff' : '#ffd166',
+  });
+  toast('💦 Oops! Floor spill spotted — grab the mop!');
+}
+
+function triggerEmergency() {
+  const pool = state.patients.filter(p => !p.emergency);
+  if (!pool.length) return;
+  const p = pool[Math.floor(Math.random() * pool.length)];
+  const kinds = ['fever', 'iv', 'cough', 'fall', 'breathing'];
+  const em = kinds[Math.floor(Math.random() * (state.day >= 2 ? 5 : 4))];
+  p.emergency = em;
+  p.emergMax = Math.max(20, 30 - state.day * 2);
+  p.emergTimer = p.emergMax;
+  sfx.emergency();
+  const names = {
+    fever: 'Fever Spike!', iv: 'IV Line Alert!', cough: 'Coughing Fit!',
+    fall: 'Fall Risk!', breathing: 'Breathing Alert!'
+  };
+  showBanner(`🚨 Emergency in Bed ${p.id + 1}: ${p.name} — ${names[em]}`, 'emergency');
+  updateHUD();
+}
+
+/* ============================================================
+   11. SIMULATION UPDATE
+   ============================================================ */
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'KeyP' && state.started && !state.activeMiniGame) togglePause();
+  if (e.code === 'KeyE' && state.started && !state.activeMiniGame) {
+    // Interact with nearest entity
+    let best = null, bd = 2.6;
+    state.patients.forEach(p => { const d = Math.hypot(p.standX-nurse.x, p.standZ-nurse.z); if (d<bd){bd=d;best={type:'bed',p};} });
+    STATIONS.forEach(s => { const d = Math.hypot(s.sx-nurse.x, s.sz-nurse.z); if (d<bd){bd=d;best={type:'station',s};} });
+    if (best && best.type === 'bed') performBedAction(best.p, 'smart');
+    else if (best && best.type === 'station') executeStationAction(best.s.id);
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+function updateSim(dtRaw) {
+  state.time += dtRaw;
+  updateCamera(dtRaw);
+
+  // Camera orbit with Q/E
+  if (keys['KeyQ']) cam.tYaw -= dtRaw * 1.4;
+  if (keys['KeyR']) cam.tYaw += dtRaw * 1.4;
+
+  // Idle cozy animations on title screen
+  nurse.nextBlink -= dtRaw;
+  if (nurse.nextBlink <= 0) { nurse.blink = 0.14; nurse.nextBlink = 2.4 + Math.random()*2.5; }
+  if (nurse.blink > 0) nurse.blink -= dtRaw;
+  if (nurse.happyTimer > 0) nurse.happyTimer -= dtRaw;
+  state.patients.forEach(p => {
+    p.nextBlink -= dtRaw;
+    if (p.nextBlink <= 0) { p.blink = 0.14; p.nextBlink = 2.0 + Math.random()*3.0; }
+    if (p.blink > 0) p.blink -= dtRaw;
+    if (p.happyTimer > 0) p.happyTimer -= dtRaw;
+  });
+
+  if (!state.started || state.paused || state.activeMiniGame) return;
+  const dt = dtRaw * state.speed;
+
+  // Shift clock
+  state.shiftTime += dt;
+  if (state.shiftTime >= SHIFT_DURATION) {
+    finishShift();
+    return;
+  }
+
+  let mx = 0, mz = 0;
+  if (keys['KeyW'] || keys['ArrowUp']) mz -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+  // Helper: list all active characters with personal-space radii
+  const getActors = () => {
+    const arr = [{ ent: nurse, r: 0.48, kind: 'nurse', busy: !nurse.hasDest && !(mx || mz) }];
+    if (state.doctor) arr.push({ ent: state.doctor, r: 0.50, kind: 'doctor', busy: state.doctor.state === 'check' });
+    state.visitors.forEach(v => arr.push({ ent: v, r: 0.44, kind: 'visitor', busy: v.state === 'waiting' || v.state === 'visiting' }));
+    return arr;
+  };
+
+  // Helper: multi-pass character-to-character separation so nobody ever overlaps/walks through another!
+  const resolveActorCollisions = () => {
+    const actors = getActors();
+    for (let iter = 0; iter < 3; iter++) {
+      for (let i = 0; i < actors.length; i++) {
+        for (let j = i + 1; j < actors.length; j++) {
+          const A = actors[i], B = actors[j];
+          let dx = B.ent.x - A.ent.x;
+          let dz = B.ent.z - A.ent.z;
+          let dist = Math.hypot(dx, dz);
+          const minDist = A.r + B.r;
+          if (dist < minDist) {
+            if (dist < 0.001) { dx = 1; dz = 0; dist = 1; }
+            const overlap = minDist - dist;
+            const nx = dx / dist, nz = dz / dist;
+            // Stationary/busy characters yield less so waiting NPCs stay near their spot
+            let wA = 0.5, wB = 0.5;
+            if (A.busy && !B.busy) { wA = 0.15; wB = 0.85; }
+            else if (B.busy && !A.busy) { wA = 0.85; wB = 0.15; }
+            const pA = NAV.resolveCollision(A.ent.x - nx * overlap * wA, A.ent.z - nz * overlap * wA, 0.36);
+            const pB = NAV.resolveCollision(B.ent.x + nx * overlap * wB, B.ent.z + nz * overlap * wB, 0.36);
+            A.ent.x = pA.x; A.ent.z = pA.z;
+            B.ent.x = pB.x; B.ent.z = pB.z;
+          }
+        }
+      }
+    }
+  };
+
+  // Helper: advance any character smoothly along its A* waypoints with gentle actor avoidance steering
+  const stepPath = (ent, speed, dtS, wpScale, arriveDist = 0.24) => {
+    let gx = ent.targetX, gz = ent.targetZ;
+    let isFinal = true;
+    if (ent.path && ent.path.length > 0) {
+      gx = ent.path[0].x; gz = ent.path[0].z;
+      isFinal = ent.path.length === 1;
+    }
+    const dx = gx - ent.x, dz = gz - ent.z;
+    const d = Math.hypot(dx, dz);
+    if (d < (isFinal ? arriveDist : 0.28)) {
+      if (ent.path && ent.path.length > 0) {
+        ent.path.shift();
+        if (ent.path.length === 0) return true;
+        return false;
+      }
+      return true;
+    }
+    let vx = dx / d, vz = dz / d;
+    // Gentle sidestep steering around nearby characters to prevent head-on traffic jams
+    const actors = getActors();
+    for (let i = 0; i < actors.length; i++) {
+      const o = actors[i];
+      if (o.ent === ent) continue;
+      const ox = ent.x - o.ent.x, oz = ent.z - o.ent.z;
+      const od = Math.hypot(ox, oz);
+      const avoidR = 1.25;
+      if (od > 0.01 && od < avoidR) {
+        const push = (1 - od / avoidR) * 1.15;
+        vx += (ox / od) * push;
+        vz += (oz / od) * push;
+        // Add subtle perpendicular pass-right bias when nearly head-on
+        const dot = (dx/d) * (-ox/od) + (dz/d) * (-oz/od);
+        if (dot > 0.65) {
+          vx += (-dz / d) * 0.55;
+          vz += (dx / d) * 0.55;
+        }
+      }
+    }
+    const vl = Math.hypot(vx, vz) || 1;
+    vx /= vl; vz /= vl;
+    const s = Math.min(d, speed * dtS);
+    const next = NAV.resolveCollision(ent.x + vx * s, ent.z + vz * s, 0.36);
+    ent.x = next.x; ent.z = next.z;
+    ent.ry = Math.atan2(vx, vz);
+    ent.walkPhase += dtS * wpScale;
+    return false;
+  };
+
+  // Nurse keyboard movement (cancels click-destination & slides cleanly around furniture!)
+  if (mx || mz) {
+    const l = Math.hypot(mx, mz); mx /= l; mz /= l;
+    const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+    const wx = mx * cy + mz * sy;
+    const wz = -mx * sy + mz * cy;
+    nurse.hasDest = false; nurse.pendingAction = null; nurse.path = [];
+    const safe = NAV.resolveCollision(nurse.x + wx * nurse.speed * dt, nurse.z + wz * nurse.speed * dt, 0.38);
+    nurse.x = safe.x; nurse.z = safe.z;
+    nurse.ry = Math.atan2(wx, wz);
+    nurse.walkPhase += dt * 13;
+    nurse.bob = Math.abs(Math.sin(nurse.walkPhase)) * 0.08;
+  } else if (nurse.hasDest) {
+    const act = nurse.pendingAction;
+    const npcStop = (act && (act.type === 'visitor' || act.type === 'doctor')) ? 0.55 : 0.24;
+    const arrived = stepPath(nurse, nurse.speed, dt, 14, npcStop);
+    if (arrived) {
+      nurse.hasDest = false;
+      nurse.bob = 0;
+      nurse.pendingAction = null;
+      if (act) {
+        if (act.type === 'station') executeStationAction(act.id);
+        else if (act.type === 'bed') {
+          const p = state.patients[act.id];
+          nurse.ry = Math.atan2(p.x - nurse.x, p.z - nurse.z);
+          performBedAction(p, act.mode || 'smart');
+        } else if (act.type === 'spill') {
+          const sp = state.spills.find(s => s.id === act.id);
+          if (sp) cleanSpill(sp);
+        } else if (act.type === 'visitor') {
+          const v = state.visitors.find(x => x.id === act.id);
+          if (v) greetVisitor(v);
+        } else if (act.type === 'doctor' && state.doctor) {
+          const bedId = state.doctor.order[state.doctor.idx];
+          if (bedId !== undefined) performBedAction(state.patients[bedId], 'doctor');
+        }
+      }
+    } else {
+      nurse.bob = Math.abs(Math.sin(nurse.walkPhase)) * 0.09;
+    }
+  } else {
+    nurse.bob *= 0.85;
+  }
+
+  // Slip check on puddles
+  if (nurse.slipTimer > 0) nurse.slipTimer -= dt;
+  else {
+    state.spills.forEach(sp => {
+      if (nurse.holding !== 'mop' && Math.hypot(nurse.x - sp.x, nurse.z - sp.z) < 0.52) {
+        nurse.slipTimer = 0.7;
+        sfx.oops();
+        addFloat(nurse.x, 1.9, nurse.z, 'Whoa! Slippery!', '#e05348');
+      }
+    });
+  }
+
+  // Patient simulation
+  const lv = curLevel();
+  const rateScale = lv.rate;
+  state.patients.forEach(p => {
+    p.pressure = Math.min(100, p.pressure + dt * 2.55 * rateScale);
+    p.food = Math.max(0, p.food - dt * 0.92 * rateScale);
+    p.hygiene = Math.max(0, p.hygiene - dt * 0.75 * rateScale);
+    if (p.hygiene < 35) p.dirtySheets = true;
+    const moodDrain = (p.pressure > 80 ? 1.5 : 0.35) + (p.food < 30 ? 1.0 : 0) + (p.emergency ? 2.6 : 0);
+    p.mood = Math.max(0, p.mood - dt * moodDrain);
+    if (p.pressure >= 96 && !p.emergency) {
+      p.recovery = Math.max(5, p.recovery - dt * 1.1);
+    }
+    if (p.visitBonusTimer > 0) {
+      p.visitBonusTimer -= dt;
+      p.mood = Math.min(100, p.mood + dt * 3.5);
+      p.recovery = Math.min(100, p.recovery + dt * 1.4);
+    }
+
+    // Spawn regular ADL needs (expanded with sneeze, chilly, mobility!)
+    if (!p.need && !p.emergency) {
+      p.nextNeedIn -= dt;
+      if (p.nextNeedIn <= 0) {
+        const pool = ['water', 'soup', 'meds', 'towel', 'vitals', 'comfort', 'sneeze', 'chilly', 'mobility'];
+        if (p.dirtySheets) pool.push('sheets', 'sheets');
+        if (p.food < 50) pool.push('soup', 'water');
+        p.need = pool[Math.floor(Math.random() * pool.length)];
+        p.needMax = Math.max(30, 48 - lv.id * 3);
+        p.needTimer = p.needMax;
+        p.nextNeedIn = Math.max(11, 22 - lv.id * 2) + Math.random() * 8;
+        sfx.bell();
+      }
+    } else if (p.need) {
+      p.needTimer -= dt;
+      if (p.needTimer <= 0) {
+        p.mood = Math.max(0, p.mood - 12);
+        p.need = null;
+        addFloat(p.x, 2.0, p.z, `${p.name} waited...`, '#e05348');
+      }
+    }
+
+    // Emergency timer
+    if (p.emergency) {
+      p.emergTimer -= dt;
+      if (p.emergTimer <= 0) {
+        p.recovery = Math.max(0, p.recovery - 14);
+        p.mood = Math.max(0, p.mood - 20);
+        p.emergency = null;
+        sfx.oops();
+        showBanner(`😢 Missed emergency for ${p.name}! Please hurry next time.`, 'emergency');
+      }
+    }
+  });
+
+  // Night Watch cozy lamp flicker event
+  if (lv.night && !state.lampOut) {
+    state.nextLampIn -= dt;
+    if (state.nextLampIn <= 0) {
+      state.lampOut = true;
+      state.nextLampIn = 38;
+      sfx.bell();
+      showBanner('💡 Night Watch: Click the Nurse Desk to reset the warm hall lamp!', 'doctor');
+    }
+  }
+
+  // Doctor Rounds AI (uses A* pathfinding!)
+  if (!state.doctor) {
+    state.nextDoctorIn -= dt;
+    if (state.nextDoctorIn <= 0) {
+      spawnDoctor();
+      state.nextDoctorIn = Math.max(34, 52 - lv.id * 4);
+    }
+  } else {
+    const d = state.doctor;
+    const dName = (d.profile && d.profile.name) || 'Dr. Hoot';
+    if (d.state === 'walking' || d.state === 'leaving') {
+      d.moving = true;
+      if (stepPath(d, 2.65, dt, 10)) {
+        d.moving = false;
+        if (d.state === 'leaving') {
+          state.doctor = null;
+          toast(`${(d.profile && d.profile.emoji) || '🦉'} ${dName} finished rounds — great job!`);
+        } else {
+          d.state = 'check';
+          d.waitTimer = 26;
+          const p = state.patients[d.order[d.idx]];
+          p.docWaiting = true;
+          d.ry = Math.atan2(p.x - d.x, p.z - d.z);
+          sfx.bell();
+        }
+      }
+    } else if (d.state === 'check') {
+      d.waitTimer -= dt;
+      if (d.waitTimer <= 0) {
+        const p = state.patients[d.order[d.idx]];
+        p.docWaiting = false;
+        toast(`${(d.profile && d.profile.emoji) || '🦉'} ${dName} moved on from ${p.name}.`);
+        d.advanceNext();
+      }
+    }
+  }
+
+  // Visitors AI (uses A* pathfinding!)
+  state.nextVisitorIn -= dt;
+  if (state.nextVisitorIn <= 0) {
+    spawnVisitor();
+    state.nextVisitorIn = lv.visGap + 6;
+  }
+  state.visitors = state.visitors.filter(v => {
+    if (v.state === 'entering' || v.state === 'walkingToBed' || v.state === 'leaving') {
+      v.moving = true;
+      if (stepPath(v, 2.5, dt, 9)) {
+        v.moving = false;
+        if (v.state === 'entering') { v.state = 'waiting'; v.ry = Math.PI; }
+        else if (v.state === 'walkingToBed') {
+          v.state = 'visiting';
+          const p = state.patients[v.bedId];
+          v.ry = Math.atan2(p.x - v.x, p.z - v.z);
+          p.visitBonusTimer = 14;
+          spawnParticles((p.x+v.x)/2, 1.6, (p.z+v.z)/2, '#ff99ac', 8);
+        } else return false;
+      }
+    } else if (v.state === 'waiting') {
+      v.waitTimer -= dt;
+      if (v.waitTimer <= 0) {
+        v.state = 'leaving'; v.targetX = -1.8; v.targetZ = 5.95;
+        v.path = NAV.findPath(v.x, v.z, -1.8, 5.95);
+      }
+    } else if (v.state === 'visiting') {
+      v.visitTimer -= dt;
+      if (v.visitTimer <= 0) {
+        v.state = 'leaving'; v.targetX = -1.8; v.targetZ = 5.95;
+        v.path = NAV.findPath(v.x, v.z, -1.8, 5.95);
+      }
+    }
+    return true;
+  });
+
+  // Spills, Emergencies & Chores
+  state.nextSpillIn -= dt;
+  if (state.nextSpillIn <= 0) {
+    if (state.spills.length < 3) spawnSpill();
+    state.nextSpillIn = Math.max(18, 34 - lv.id * 3);
+  }
+  state.nextEmergIn -= dt;
+  if (state.nextEmergIn <= 0) {
+    if (state.patients.filter(p => p.emergency).length < lv.maxEmerg) {
+      triggerEmergency();
+    }
+    state.nextEmergIn = lv.emergGap;
+  }
+  state.nextChoreIn -= dt;
+  if (state.nextChoreIn <= 0) {
+    if (Math.random() < 0.5) state.laundryPile = Math.min(4, state.laundryPile + 1);
+    else state.chartQueue = Math.min(4, state.chartQueue + 1);
+    state.nextChoreIn = 24;
+  }
+
+  // Enforce solid personal space between Nurse, Doctor, and all Visitors every frame
+  resolveActorCollisions();
+
+  // Particles
+  state.particles = state.particles.filter(pt => {
+    pt.life -= dtRaw;
+    pt.x += pt.vx * dtRaw;
+    pt.y += pt.vy * dtRaw;
+    pt.z += pt.vz * dtRaw;
+    pt.vy -= 3.2 * dtRaw;
+    return pt.life > 0;
+  });
+}
+
+function finishShift() {
+  state.paused = true;
+  sfx.shiftEnd();
+  const stars = state.score >= 950 + state.day*200 ? 3 : state.score >= 480 + state.day*100 ? 2 : 1;
+  document.getElementById('sum-stars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  document.getElementById('sum-sub').textContent = `Day ${state.day} complete · Score ${state.score}!`;
+  document.getElementById('sum-grid').innerHTML = `
+    <div class="sum-box"><div class="sum-val">${state.stats.care}</div><div class="sum-lbl">Daily Care Done</div></div>
+    <div class="sum-box"><div class="sum-val">${state.stats.repos}</div><div class="sum-lbl">Repositionings</div></div>
+    <div class="sum-box"><div class="sum-val">${state.stats.emerg}</div><div class="sum-lbl">Emergencies Saved</div></div>
+    <div class="sum-box"><div class="sum-val">${state.stats.docAssists}</div><div class="sum-lbl">Dr. Hoot Assists</div></div>
+    <div class="sum-box"><div class="sum-val">${state.stats.visitors}</div><div class="sum-lbl">Visitors Welcomed</div></div>
+    <div class="sum-box"><div class="sum-val">${state.stats.discharged}</div><div class="sum-lbl">Patients Recovered</div></div>
+  `;
+  document.getElementById('summary-overlay').classList.add('open');
+}
+
+/* ============================================================
+   12. 3D PICKING, ORBIT & ZOOM INPUT
+   ============================================================ */
+function pickTarget(clientX, clientY) {
+  const ray = screenRay(clientX, clientY);
+  // Check Beds
+  for (const p of state.patients) {
+    if (hitSphere(ray, p.x, 1.0, p.z, 1.45)) return { type: 'bed', id: p.id };
+  }
+  // Check Doctor
+  if (state.doctor && hitSphere(ray, state.doctor.x, 1.0, state.doctor.z, 0.9)) {
+    return { type: 'doctor' };
+  }
+  // Check Visitors
+  for (const v of state.visitors) {
+    if (v.state === 'waiting' && hitSphere(ray, v.x, 0.9, v.z, 0.85)) return { type: 'visitor', id: v.id };
+  }
+  // Check Spills
+  for (const sp of state.spills) {
+    if (hitSphere(ray, sp.x, 0.1, sp.z, 0.85)) return { type: 'spill', id: sp.id };
+  }
+  // Check Stations
+  for (const s of STATIONS) {
+    if (hitSphere(ray, s.x, 0.9, s.z, 0.95)) return { type: 'station', id: s.id };
+  }
+  // Floor plane intersection
+  if (Math.abs(ray.d[1]) > 0.01) {
+    const t = -ray.o[1] / ray.d[1];
+    if (t > 0 && t < 60) {
+      return { type: 'floor', x: ray.o[0] + ray.d[0]*t, z: ray.o[2] + ray.d[2]*t };
+    }
+  }
+  return null;
+}
+
+function hitSphere(ray, cx, cy, cz, r) {
+  const ox = ray.o[0]-cx, oy = ray.o[1]-cy, oz = ray.o[2]-cz;
+  const b = ox*ray.d[0] + oy*ray.d[1] + oz*ray.d[2];
+  const c = ox*ox + oy*oy + oz*oz - r*r;
+  return (b*b - c) >= 0 && b < 0;
+}
+
+let dragging = false, dragMoved = false, lastX = 0, lastY = 0, isOrbit = false;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => {
+  sfx.unlock();
+  dragging = true; dragMoved = false; lastX = e.clientX; lastY = e.clientY;
+  isOrbit = (e.button === 2 || e.button === 1 || e.shiftKey);
+});
+window.addEventListener('pointermove', e => {
+  if (dragging) {
+    const dx = e.clientX - lastX, dy = e.clientY - lastY;
+    if (Math.hypot(dx, dy) > 4) dragMoved = true;
+    if (isOrbit || (dragMoved && Math.hypot(dx, dy) > 6 && e.pointerType === 'touch')) {
+      cam.tYaw -= dx * 0.0065;
+      cam.tPitch = Math.max(0.32, Math.min(1.18, cam.tPitch + dy * 0.005));
+    }
+    lastX = e.clientX; lastY = e.clientY;
+  } else if (state.started) {
+    state.hoverTarget = pickTarget(e.clientX, e.clientY);
+  }
+});
+window.addEventListener('pointerup', e => {
+  if (!dragging) return;
+  dragging = false;
+  if (!dragMoved && state.started && !state.paused && !state.activeMiniGame && e.target === canvas) {
+    const hit = pickTarget(e.clientX, e.clientY);
+    if (!hit) return;
+    if (hit.type === 'bed') {
+      const p = state.patients[hit.id];
+      openPatientCard(p.id);
+      sendNurseTo(p.standX, p.standZ, { type: 'bed', id: p.id, mode: 'smart' });
+    } else if (hit.type === 'station') {
+      const s = STATION_MAP[hit.id];
+      sendNurseTo(s.sx, s.sz, { type: 'station', id: s.id });
+    } else if (hit.type === 'spill') {
+      const sp = state.spills.find(x => x.id === hit.id);
+      if (sp) sendNurseTo(sp.x, sp.z, { type: 'spill', id: sp.id });
+    } else if (hit.type === 'visitor') {
+      const v = state.visitors.find(x => x.id === hit.id);
+      if (v) sendNurseTo(v.x, v.z - 0.85, { type: 'visitor', id: v.id });
+    } else if (hit.type === 'doctor' && state.doctor) {
+      sendNurseTo(state.doctor.x, state.doctor.z + 0.85, { type: 'doctor' });
+    } else if (hit.type === 'floor') {
+      sendNurseTo(hit.x, hit.z, null);
+    }
+  }
+});
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  cam.tDist = Math.max(8.5, Math.min(22, cam.tDist + e.deltaY * 0.01));
+}, { passive: false });
+
+/* ============================================================
+   13. HUD, WORLD BADGES, TASK QUEUE & PATIENT CARD
+   ============================================================ */
+const labelLayer = document.getElementById('world-labels');
+const badgePool = new Map();
+
+function getBadge(key, cls, onClick) {
+  let el = badgePool.get(key);
+  if (!el) {
+    el = document.createElement('div');
+    el.className = 'w-badge';
+    if (onClick) el.onclick = onClick;
+    labelLayer.appendChild(el);
+    badgePool.set(key, el);
+  }
+  el.style.display = 'flex';
+  el.dataset.cls = cls || '';
+  return el;
+}
+
+function updateWorldLabels(dtRaw) {
+  const activeKeys = new Set();
+  if (state.started) {
+    // Patient bed badges
+    state.patients.forEach(p => {
+      const sp = projectToScreen(p.x, 2.38, p.z - 0.2);
+      if (!sp) return;
+      const key = 'bed-' + p.id;
+      activeKeys.add(key);
+      const el = getBadge(key, '', () => {
+        openPatientCard(p.id);
+        sendNurseTo(p.standX, p.standZ, { type: 'bed', id: p.id, mode: 'smart' });
+      });
+      el.style.left = sp.x + 'px';
+      el.style.top = sp.y + 'px';
+
+      let pillCls = '', txt = `${p.emoji} ${POS_MAP[p.pos].emoji}`, barPct = p.recovery, barCol = '#4ec4a8';
+      if (p.emergency) {
+        const emMap = { fever:'🌡️ FEVER!', iv:'💧 IV BEEP!', cough:'💨 COUGH!', fall:'⚠️ FALL!', breathing:'💓 ALERT!' };
+        pillCls = 'urgent'; txt = emMap[p.emergency]; barPct = (p.emergTimer / p.emergMax) * 100; barCol = '#ff6b6b';
+      } else if (p.docWaiting && state.doctor) {
+        pillCls = 'doctor'; txt = `🩺 ${(state.doctor.profile && state.doctor.profile.name) || 'Dr. Hoot'}!`; barPct = (state.doctor.waitTimer / 26) * 100; barCol = '#65b8f0';
+      } else if (p.pressure >= 70) {
+        pillCls = 'warn'; txt = `🔄 Turn → ${POS_MAP[p.targetPos].label}`; barPct = Math.max(0, 100 - p.pressure); barCol = '#f7b84b';
+      } else if (p.need) {
+        const nm = { water:'💧 Water', soup:'🍲 Soup', meds:'💊 Meds', towel:'🧴 Towel', sheets:'🛏️ Sheets', vitals:'💗 Vitals', comfort:'💖 Pet', sneeze:'🤧 Tissue', chilly:'🧣 Warm', mobility:'🤸 Stretch' };
+        pillCls = 'warn'; txt = nm[p.need] || p.need; barPct = (p.needTimer / p.needMax) * 100; barCol = '#f7b84b';
+      } else if (p.quietSleep) {
+        pillCls = 'good'; txt = `😴 Quiet Tuck`;
+      } else if (p.visitBonusTimer > 0) {
+        pillCls = 'visitor'; txt = `💕 ${p.name} +Mood`;
+      }
+      el.innerHTML = `<div class="w-pill ${pillCls}">${txt}</div><div class="w-mini-bar"><div class="w-mini-fill" style="width:${Math.max(4,barPct).toFixed(0)}%;background:${barCol}"></div></div>`;
+    });
+
+    // Station labels
+    STATIONS.forEach(s => {
+      const sp = projectToScreen(s.x, 1.85, s.z);
+      if (!sp) return;
+      const cw = window.innerWidth;
+      if (sp.x < -10 || sp.x > cw + 10) return;
+      const pc = document.getElementById('patient-card');
+      if (pc.classList.contains('open')) {
+        const r = pc.getBoundingClientRect();
+        if (sp.x > r.left - 18 && sp.x < r.right + 18 && sp.y > r.top - 10 && sp.y < r.bottom + 24) return;
+      }
+      const key = 'st-' + s.id;
+      activeKeys.add(key);
+      const el = getBadge(key, '', () => sendNurseTo(s.sx, s.sz, { type: 'station', id: s.id }));
+      el.style.left = Math.max(46, Math.min(cw - 46, sp.x)) + 'px';
+      el.style.top = sp.y + 'px';
+      let extra = '';
+      if (s.id === 'station' && state.lampOut) extra = ' 💡!';
+      else if (s.id === 'station' && state.chartQueue > 0) extra = ` (${state.chartQueue})`;
+      if (s.id === 'linen' && state.laundryPile > 0) extra = ` 🧺${state.laundryPile}`;
+      if (s.id === 'meds' && state.medStock <= 1) extra = ' 📦!';
+      el.innerHTML = `<div class="w-station">${s.emoji} ${s.label}${extra}</div>`;
+    });
+
+    // Visitors waiting badge
+    state.visitors.forEach(v => {
+      if (v.state !== 'waiting') return;
+      const sp = projectToScreen(v.x, 2.15, v.z);
+      if (!sp) return;
+      const key = 'vis-' + v.id;
+      activeKeys.add(key);
+      const el = getBadge(key, '', () => sendNurseTo(v.x, v.z - 0.85, { type: 'visitor', id: v.id }));
+      el.style.left = sp.x + 'px'; el.style.top = sp.y + 'px';
+      el.innerHTML = `<div class="w-pill visitor">${v.emoji} Greet ${v.name}!</div>`;
+    });
+
+    // Spills badge
+    state.spills.forEach(spObj => {
+      const sp = projectToScreen(spObj.x, 0.72, spObj.z);
+      if (!sp) return;
+      const key = 'sp-' + spObj.id;
+      activeKeys.add(key);
+      const el = getBadge(key, '', () => sendNurseTo(spObj.x, spObj.z, { type: 'spill', id: spObj.id }));
+      el.style.left = sp.x + 'px'; el.style.top = sp.y + 'px';
+      el.innerHTML = `<div class="w-pill warn">🧹 Wipe Spill</div>`;
+    });
+  }
+
+  for (const [k, el] of badgePool.entries()) {
+    if (!activeKeys.has(k)) el.style.display = 'none';
+  }
+
+  // Update floating score/feedback labels
+  state.floats = state.floats.filter(f => {
+    f.life -= dtRaw;
+    const sp = projectToScreen(f.x, f.y, f.z);
+    if (sp) { f.el.style.left = sp.x + 'px'; f.el.style.top = sp.y + 'px'; }
+    if (f.life <= 0) { f.el.remove(); return false; }
+    return true;
+  });
+}
+
+let lastTaskSig = '';
+function updateHUD() {
+  const lv = curLevel();
+  const totalMins = lv.startHour * 60 + Math.floor((state.shiftTime / SHIFT_DURATION) * 480);
+  const hh = String(Math.floor(totalMins / 60) % 24).padStart(2, '0');
+  const mm = String(totalMins % 60).padStart(2, '0');
+  document.getElementById('pill-day').innerHTML = `${lv.icon} Lv <strong id="hud-day">${state.day}</strong> · <strong id="hud-clock">${hh}:${mm}</strong>`;
+  document.getElementById('hud-score').textContent = state.score;
+  document.getElementById('hud-streak').textContent = state.cleanStreak;
+
+  const alerts = state.patients.filter(p => p.emergency).length;
+  const alertPill = document.getElementById('pill-alerts');
+  alertPill.style.display = alerts > 0 ? 'inline-flex' : 'none';
+  document.getElementById('hud-alerts').textContent = alerts;
+
+  // Holding chip
+  const hc = document.getElementById('holding-chip');
+  const dropBtn = document.getElementById('btn-drop');
+  if (nurse.holding && ITEM_INFO[nurse.holding]) {
+    hc.classList.remove('empty');
+    document.getElementById('holding-icon').textContent = ITEM_INFO[nurse.holding].emoji;
+    document.getElementById('holding-text').textContent = ITEM_INFO[nurse.holding].label;
+    dropBtn.style.display = 'grid';
+  } else {
+    hc.classList.add('empty');
+    document.getElementById('holding-icon').textContent = '🤲';
+    document.getElementById('holding-text').textContent = 'Hands Empty';
+    dropBtn.style.display = 'none';
+  }
+
+  // Build compact task queue (max 5 priority items)
+  const tasks = [];
+  if (state.lampOut) tasks.push({ cls: 'doctor', prio: 1.5, icon: '💡', title: 'Reset Hall Lamp', sub: 'Nurse Desk', pct: 80, act: () => sendNurseTo(STATION_MAP['station'].sx, STATION_MAP['station'].sz, { type:'station', id:'station' }) });
+  state.patients.forEach(p => {
+    if (p.emergency) tasks.push({ cls: 'urgent', prio: 1, icon: '🚨', title: `${p.name}: ${p.emergency.toUpperCase()}`, sub: `Bed ${p.id+1}`, pct: (p.emergTimer/p.emergMax)*100, act: () => { openPatientCard(p.id); sendNurseTo(p.standX, p.standZ, { type:'bed', id:p.id, mode:'emergency' }); } });
+    if (p.docWaiting && state.doctor) tasks.push({ cls: 'doctor', prio: 2, icon: (state.doctor.profile && state.doctor.profile.emoji) || '🦉', title: `${(state.doctor.profile && state.doctor.profile.name) || 'Dr. Hoot'}: ${p.name}`, sub: 'Check-up', pct: (state.doctor.waitTimer/26)*100, act: () => { openPatientCard(p.id); sendNurseTo(p.standX, p.standZ, { type:'bed', id:p.id, mode:'doctor' }); } });
+  });
+  state.visitors.forEach(v => {
+    if (v.state === 'waiting') tasks.push({ cls: 'visitor', prio: 3, icon: v.emoji, title: `Greet ${v.name}`, sub: `For ${state.patients[v.bedId].name}`, pct: (v.waitTimer/32)*100, act: () => sendNurseTo(v.x, v.z-0.85, { type:'visitor', id:v.id }) });
+  });
+  state.patients.forEach(p => {
+    if (!p.emergency && p.pressure >= 70) tasks.push({ cls: '', prio: 4, icon: '🔄', title: `Turn ${p.name}`, sub: `→ ${POS_MAP[p.targetPos].label}`, pct: Math.max(0,100-p.pressure), act: () => { openPatientCard(p.id); sendNurseTo(p.standX, p.standZ, { type:'bed', id:p.id, mode:'repo' }); } });
+    if (!p.emergency && p.need) tasks.push({ cls: '', prio: 5, icon: '🔔', title: `${p.name}: ${p.need}`, sub: `Bed ${p.id+1}`, pct: (p.needTimer/p.needMax)*100, act: () => { openPatientCard(p.id); sendNurseTo(p.standX, p.standZ, { type:'bed', id:p.id, mode:p.need }); } });
+  });
+  state.spills.forEach(sp => tasks.push({ cls: 'chore', prio: 6, icon: '🧹', title: 'Wipe Floor Spill', sub: 'Hallway', pct: 60, act: () => sendNurseTo(sp.x, sp.z, { type:'spill', id:sp.id }) }));
+  if (state.laundryPile >= 2) tasks.push({ cls: 'chore', prio: 7, icon: '🧺', title: 'Fold Laundry Pile', sub: `${state.laundryPile} baskets`, pct: 70, act: () => sendNurseTo(STATION_MAP['linen'].sx, STATION_MAP['linen'].sz, { type:'station', id:'linen' }) });
+  if (state.chartQueue >= 2) tasks.push({ cls: 'chore', prio: 8, icon: '📋', title: 'Log Care Charts', sub: `${state.chartQueue} waiting`, pct: 75, act: () => sendNurseTo(STATION_MAP['station'].sx, STATION_MAP['station'].sz, { type:'station', id:'station' }) });
+
+  tasks.sort((a, b) => a.prio - b.prio);
+  const top = tasks.slice(0, 5);
+  const sig = top.map(t => `${t.cls}:${t.title}:${t.sub}`).join('|');
+  const tp = document.getElementById('task-panel');
+  if (sig !== lastTaskSig) {
+    lastTaskSig = sig;
+    tp.innerHTML = '';
+    top.forEach(t => {
+      const c = document.createElement('div');
+      c.className = `task-card ${t.cls}`;
+      c.innerHTML = `
+        <span class="task-icon">${t.icon}</span>
+        <div class="task-body">
+          <div class="task-title">${t.title}</div>
+          <div class="task-sub"><span>${t.sub}</span></div>
+          <div class="task-timer"><div class="task-timer-fill" style="width:${Math.max(4, t.pct).toFixed(0)}%"></div></div>
+        </div>
+      `;
+      c.onclick = t.act;
+      tp.appendChild(c);
+    });
+  } else {
+    const fills = tp.querySelectorAll('.task-timer-fill');
+    top.forEach((t, i) => { if (fills[i]) fills[i].style.width = `${Math.max(4, t.pct).toFixed(0)}%`; });
+  }
+
+  // Update selected patient card if open
+  if (state.selectedBed !== null && document.getElementById('patient-card').classList.contains('open')) {
+    refreshPatientCard(state.patients[state.selectedBed]);
+  }
+}
+
+function openPatientCard(bedId) {
+  state.selectedBed = bedId;
+  document.getElementById('patient-card').classList.add('open');
+  refreshPatientCard(state.patients[bedId]);
+}
+
+function refreshPatientCard(p) {
+  if (!p) return;
+  document.getElementById('pc-avatar').textContent = p.emoji;
+  document.getElementById('pc-name').textContent = p.name;
+  document.getElementById('pc-cond').textContent = `${p.cond} · Bed ${p.id + 1}`;
+  document.getElementById('pc-pos').textContent = `${POS_MAP[p.pos].emoji} ${POS_MAP[p.pos].label}`;
+  document.getElementById('pc-pressure').textContent = p.pressure >= 75 ? '⚠️ Needs Turn!' : '✨ Comfy';
+  const setBar = (k, v) => {
+    document.getElementById(`pc-${k}-v`).textContent = Math.round(v) + '%';
+    document.getElementById(`pc-${k}-b`).style.width = Math.max(0, Math.min(100, v)) + '%';
+  };
+  setBar('rec', p.recovery);
+  setBar('mood', p.mood);
+  setBar('food', p.food);
+  setBar('hyg', p.hygiene);
+
+  const actBox = document.getElementById('pc-actions');
+  actBox.innerHTML = '';
+  const mk = (lbl, mode, cls='') => {
+    const b = document.createElement('button');
+    b.className = `pc-btn ${cls}`;
+    b.textContent = lbl;
+    b.onclick = () => sendNurseTo(p.standX, p.standZ, { type: 'bed', id: p.id, mode });
+    actBox.appendChild(b);
+  };
+  if (p.emergency) mk('🚨 Handle Emergency!', 'emergency', 'priority wide');
+  if (p.docWaiting && state.doctor) mk('🩺 Assist Dr. Hoot', 'doctor', 'priority wide');
+  mk('🔄 Reposition', 'repo', p.pressure >= 70 ? 'warn' : '');
+  mk('💗 Vitals', 'vitals', p.need === 'vitals' ? 'warn' : '');
+  mk('💧 Water', 'water', p.need === 'water' ? 'warn' : '');
+  mk('🍲 Soup', 'soup', p.need === 'soup' ? 'warn' : '');
+  mk('💊 Meds', 'meds', p.need === 'meds' ? 'warn' : '');
+  mk('🧴 Towel', 'towel', p.need === 'towel' ? 'warn' : '');
+  mk('🛏️ Sheets', 'sheets', p.dirtySheets || p.need === 'sheets' ? 'warn' : '');
+  mk('🤧 Tissue', 'sneeze', p.need === 'sneeze' ? 'warn' : '');
+  mk('🧣 Warm-Up', 'chilly', p.need === 'chilly' ? 'warn' : '');
+  mk('🤸 Stretch', 'mobility', p.need === 'mobility' ? 'warn' : '');
+  mk('💖 Comfort', 'comfort', p.need === 'comfort' || p.quietSleep ? 'warn' : '');
+}
+
+/* ============================================================
+   14. UI BINDINGS
+   ============================================================ */
+document.getElementById('pc-close').onclick = () => {
+  state.selectedBed = null;
+  document.getElementById('patient-card').classList.remove('open');
+};
+
+document.querySelectorAll('.nurse-opt').forEach(el => {
+  el.onclick = () => {
+    sfx.unlock(); sfx.click();
+    document.querySelectorAll('.nurse-opt').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected');
+    state.nurseSkin = el.dataset.nurse;
+  };
+});
+
+document.querySelectorAll('.lvl-opt').forEach(el => {
+  el.onclick = () => {
+    sfx.unlock(); sfx.click();
+    document.querySelectorAll('.lvl-opt').forEach(x => x.classList.remove('selected'));
+    el.classList.add('selected');
+    state.day = parseInt(el.dataset.level, 10) || 1;
+  };
+});
+
+document.getElementById('btn-start').onclick = () => {
+  sfx.unlock(); sfx.success();
+  state.started = true;
+  state.paused = false;
+  document.getElementById('title-overlay').classList.remove('open');
+  initShift(true);
+};
+
+document.getElementById('btn-next-shift').onclick = () => {
+  sfx.click();
+  state.day++;
+  state.paused = false;
+  initShift(false);
+};
+document.getElementById('btn-restart').onclick = () => {
+  sfx.click(); state.paused = false; initShift(true);
+};
+document.getElementById('btn-pause-restart').onclick = () => {
+  sfx.click(); state.paused = false; initShift(true);
+};
+
+const SVG_PLAY = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>';
+const SVG_PAUSE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4.5" height="16" rx="1.5"/><rect x="13.5" y="4" width="4.5" height="16" rx="1.5"/></svg>';
+const SVG_VOL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>';
+const SVG_MUTE = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="22" y1="9" x2="16" y2="15"/><line x1="16" y1="9" x2="22" y2="15"/></svg>';
+
+function togglePause() {
+  state.paused = !state.paused;
+  document.getElementById('pause-overlay').classList.toggle('open', state.paused);
+  document.getElementById('btn-pause').innerHTML = state.paused ? SVG_PLAY : SVG_PAUSE;
+}
+document.getElementById('btn-pause').onclick = () => { sfx.unlock(); togglePause(); };
+document.getElementById('btn-resume').onclick = () => { sfx.click(); togglePause(); };
+
+document.getElementById('btn-cam').onclick = () => {
+  sfx.click();
+  cam.preset = (cam.preset + 1) % CAM_PRESETS.length;
+  const pr = CAM_PRESETS[cam.preset];
+  cam.tYaw = pr.yaw; cam.tPitch = pr.pitch; cam.tDist = pr.dist; cam.tTx = pr.tx; cam.tTz = pr.tz;
+  document.getElementById('cam-label').textContent = pr.name;
+};
+document.getElementById('btn-speed').onclick = () => {
+  sfx.click();
+  state.speed = state.speed === 1 ? 1.5 : 1;
+  document.getElementById('speed-label').textContent = state.speed + '×';
+};
+document.getElementById('btn-assist').onclick = () => {
+  sfx.click();
+  state.autoAssist = !state.autoAssist;
+  document.getElementById('assist-label').textContent = state.autoAssist ? 'Auto-Assist' : 'Mini-Games';
+  document.getElementById('btn-assist').classList.toggle('active', state.autoAssist);
+};
+document.getElementById('btn-sound').onclick = () => {
+  sfx.muted = !sfx.muted;
+  document.getElementById('btn-sound').innerHTML = sfx.muted ? SVG_MUTE : SVG_VOL;
+};
+document.getElementById('btn-help').onclick = () => document.getElementById('help-overlay').classList.add('open');
+document.getElementById('btn-title-help').onclick = () => document.getElementById('help-overlay').classList.add('open');
+document.getElementById('btn-help-close').onclick = () => document.getElementById('help-overlay').classList.remove('open');
+document.getElementById('btn-drop').onclick = () => { nurse.holding = null; sfx.click(); updateHUD(); };
+
+document.querySelectorAll('.dock-btn').forEach(btn => {
+  btn.onclick = () => {
+    sfx.unlock();
+    if (!state.started) return;
+    const id = btn.dataset.quick;
+    const s = STATION_MAP[id];
+    if (s) sendNurseTo(s.sx, s.sz, { type: 'station', id });
+  };
+});
+
+/* ============================================================
+   15. RENDER LOOP & RESIZE
+   ============================================================ */
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+  const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w; canvas.height = h;
+  }
+  gl.viewport(0, 0, canvas.width, canvas.height);
+}
+window.addEventListener('resize', resize);
+
+// Seed cozy patients for live title background!
+state.patients = [0, 1, 2, 3].map(i => makePatient(i, PATIENT_ROSTER[i]));
+state.patients[0].pos = 'left';
+state.patients[2].pos = 'sit';
+resize();
+
+let lastTs = performance.now();
+let hudAcc = 0;
+
+function frame(ts) {
+  const dtRaw = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+  lastTs = ts;
+
+  updateSim(dtRaw);
+
+  const lv = curLevel();
+  gl.clearColor(lv.sky[0], lv.sky[1], lv.sky[2], 1);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.disable(gl.BLEND);
+  gl.depthMask(true);
+
+  gl.useProgram(prog);
+  gl.uniformMatrix4fv(loc.uVP, false, cam.vp);
+  gl.uniform3f(loc.uCamPos, cam.eye[0], cam.eye[1], cam.eye[2]);
+  gl.uniform3f(loc.uFogColor, lv.fog[0], lv.fog[1], lv.fog[2]);
+
+  transparentQueue.length = 0;
+  drawClinicWorld();
+
+  // Transparent pass (shadows, glass, sunbeams, particles)
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  transparentQueue.forEach(item => {
+    drawMeshNow(item.mesh, item.mat, item.color, item.opts);
+  });
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+
+  updateWorldLabels(dtRaw);
+  hudAcc += dtRaw;
+  if (hudAcc >= 0.2 && state.started) {
+    hudAcc = 0;
+    updateHUD();
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+})();
+</script>
+</body>
+</html>
